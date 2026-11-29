@@ -1,0 +1,26 @@
+--- a/src/pages/LoginPage.js
++++ b/src/pages/LoginPage.js
+@@ -1390,6 +1390,10 @@
+                 } catch (e) {
+                     log.error('App exit failed:', e);
+                 }
++            } else if (typeof window.wiiu !== 'undefined' && window.wiiu.has('exit')) {
++                // LitefinU: the engine's exit to the Wii U Menu.
++                storage.flush();
++                window.wiiu.exit();
+             } else {
+                 log.info('App exit (simulated)');
+             }
+--- a/src/tizen/TizenAdapter.js
++++ b/src/tizen/TizenAdapter.js
+@@ -405,6 +405,10 @@
+             } catch (e) {
+                 log.error('Failed to exit:', e);
+             }
++        } else if (typeof window.wiiu !== 'undefined' && window.wiiu.has('exit')) {
++            // LitefinU: the engine's exit to the Wii U Menu.
++            storage.flush();
++            window.wiiu.exit();
+         } else {
+             log.info('Exit requested (browser mode - no action)');
+         }

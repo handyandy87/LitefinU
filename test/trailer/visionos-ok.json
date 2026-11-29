@@ -1,0 +1,303 @@
+{
+ "responseContext": {},
+ "playabilityStatus": {
+  "status": "OK",
+  "playableInEmbed": true
+ },
+ "streamingData": {
+  "expiresInSeconds": "21540",
+  "adaptiveFormats": [
+   {
+    "itag": 137,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=137&source=youtube",
+    "mimeType": "video/mp4; codecs=\"avc1.640028\"",
+    "bitrate": 4000000,
+    "width": 1920,
+    "height": 1080,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "40000000",
+    "quality": "hd720",
+    "fps": 30,
+    "qualityLabel": "1080p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 3999000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 248,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=248&source=youtube",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "bitrate": 3000000,
+    "width": 1920,
+    "height": 1080,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "30000000",
+    "quality": "hd720",
+    "fps": 30,
+    "qualityLabel": "1080p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 2999000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 298,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=298&source=youtube",
+    "mimeType": "video/mp4; codecs=\"avc1.4d4020\"",
+    "bitrate": 2500000,
+    "width": 1280,
+    "height": 720,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "20000000",
+    "quality": "hd720",
+    "fps": 60,
+    "qualityLabel": "720p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 2499000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 136,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=136&source=youtube",
+    "mimeType": "video/mp4; codecs=\"avc1.4d401f\"",
+    "bitrate": 1500000,
+    "width": 1280,
+    "height": 720,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "15000000",
+    "quality": "hd720",
+    "fps": 30,
+    "qualityLabel": "720p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 1499000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 247,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=247&source=youtube",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "bitrate": 1200000,
+    "width": 1280,
+    "height": 720,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "12000000",
+    "quality": "hd720",
+    "fps": 30,
+    "qualityLabel": "720p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 1199000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 135,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=135&source=youtube",
+    "mimeType": "video/mp4; codecs=\"avc1.4d401e\"",
+    "bitrate": 800000,
+    "width": 854,
+    "height": 480,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "8000000",
+    "quality": "hd720",
+    "fps": 30,
+    "qualityLabel": "480p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 799000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 134,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=134&source=youtube",
+    "mimeType": "video/mp4; codecs=\"avc1.4d401e\"",
+    "bitrate": 400000,
+    "width": 640,
+    "height": 360,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "4000000",
+    "quality": "hd720",
+    "fps": 30,
+    "qualityLabel": "360p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 399000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 399,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=399&source=youtube",
+    "mimeType": "video/webm; codecs=\"av01.0.08M.08\"",
+    "bitrate": 2000000,
+    "width": 1920,
+    "height": 1080,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1135"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "20000000",
+    "quality": "hd720",
+    "fps": 30,
+    "qualityLabel": "1080p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 1999000,
+    "approxDurationMs": "150150"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=140&source=youtube",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 130000,
+    "initRange": {
+     "start": "0",
+     "end": "631"
+    },
+    "indexRange": {
+     "start": "632",
+     "end": "851"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "2400000",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 129000,
+    "highReplication": true,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "approxDurationMs": "150187",
+    "audioSampleRate": "44100",
+    "audioChannels": 2,
+    "loudnessDb": -1.5,
+    "audioTrack": {
+     "displayName": "English original",
+     "id": "en.4",
+     "audioIsDefault": true
+    }
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=140&source=youtube",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 130000,
+    "initRange": {
+     "start": "0",
+     "end": "631"
+    },
+    "indexRange": {
+     "start": "632",
+     "end": "851"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "2400001",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 129000,
+    "highReplication": true,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "approxDurationMs": "150187",
+    "audioSampleRate": "44100",
+    "audioChannels": 2,
+    "loudnessDb": -1.5,
+    "audioTrack": {
+     "displayName": "French",
+     "id": "fr.3",
+     "audioIsDefault": false
+    }
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-madeup.googlevideo.com/videoplayback?expire=1790000000&ei=madeup&id=o-madeup&itag=251&source=youtube",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 130000,
+    "initRange": {
+     "start": "0",
+     "end": "631"
+    },
+    "indexRange": {
+     "start": "632",
+     "end": "851"
+    },
+    "lastModified": "1700000000000000",
+    "contentLength": "2300000",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 129000,
+    "highReplication": true,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "approxDurationMs": "150187",
+    "audioSampleRate": "44100",
+    "audioChannels": 2,
+    "loudnessDb": -1.5
+   }
+  ]
+ },
+ "videoDetails": {
+  "videoId": "madeupid001",
+  "title": "Made Up Movie Trailer",
+  "lengthSeconds": "150",
+  "channelId": "UCmadeup",
+  "isOwnerViewing": false,
+  "isCrawlable": true,
+  "allowRatings": true,
+  "viewCount": "1000",
+  "author": "Made Up Studio",
+  "isPrivate": false,
+  "isUnpluggedCorpus": false,
+  "isLiveContent": false
+ }
+}

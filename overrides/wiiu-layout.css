@@ -1,0 +1,1398 @@
+/* Fits Litefin to the TV picture, 1280x720, with 5 percent kept clear on every side. Every rule is
+   under html.wiiu so it outranks the app's own, which comes after it. Layout properties only: no
+   transform, which makes the engine paint whole layers. */
+
+html.wiiu {
+    /* 5 percent of the picture. Pages are zoomed by --wiiu-scale, which multiplies these too. */
+    --wiiu-x: calc(5vw / var(--wiiu-scale, 1));
+    --wiiu-y: calc(5vh / var(--wiiu-scale, 1));
+    /* The page starts after the sidebar, which sits 28px in so its icons are in the margin. */
+    --sidebar-width-collapsed: 128px;
+}
+
+/* The clock sits in the corner the page headers use. The console's own menu has one. */
+html.wiiu .global-clock {
+    display: none !important;
+}
+
+html.wiiu #sidebar-container {
+    left: 28px;
+    width: 100px;
+}
+
+/* The page area is the safe area: a page's headers, rows and buttons stay inside it. Backdrops that
+   are fixed to the picture still fill it. */
+html.wiiu #page-container {
+    --wiiu-x: calc(5vw / var(--wiiu-scale, 1));
+    --wiiu-y: calc(5vh / var(--wiiu-scale, 1));
+    top: var(--wiiu-y);
+    right: var(--wiiu-x);
+    bottom: var(--wiiu-y);
+}
+
+html.wiiu body.no-sidebar #page-container {
+    left: var(--wiiu-x);
+}
+
+/* The sign-in and server screens stay at the TV's size: their form doesn't fit the first screen
+   scaled up. */
+html.wiiu body.no-sidebar #page-container {
+    --wiiu-scale: 1;
+    zoom: 1;
+}
+
+html.wiiu body.player-active #page-container {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+/* These screens ask for the whole picture's width, 100vw, inside a page area that is 10 percent
+   narrower. They take the page area's width instead, so the form's right side stays inside the safe
+   area whether or not the page area shrinks them. */
+html.wiiu[data-layout-login="modern"] .login-page,
+html.wiiu .offline-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+}
+
+/* Sign-in and server screens: the brand column and the form share the safe width, and the three
+   buttons shrink to fit under the form. */
+html.wiiu .login-header {
+    padding: 40px 32px;
+}
+
+/* The modern layout's own rule sets 80px of padding and wins over the one above, which leaves the
+   lockup 224px of a 384px panel. This one outranks it and keeps the lockup 40px clear of the bar. */
+html.wiiu[data-layout-login="modern"] .login-header {
+    padding: 40px;
+}
+
+/* The tagline stays on one line in the brand panel: 18px in the page is 12px on the GamePad, and
+   the console's font runs wider than the test browser's, so it keeps room to spare. */
+html.wiiu[data-layout-login="modern"] .login-tagline,
+html.wiiu .login-tagline {
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+/* The lockup is the whole brand: it takes the panel's width and keeps its shape, so it can't reach
+   the bar however wide the panel is. */
+html.wiiu .login-logo-container {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+}
+
+html.wiiu .litefinu-lockup {
+    display: block;
+    width: 100%;
+    max-width: 320px;
+    height: auto;
+}
+
+/* On a light theme the white wordmark sits on the accent's dark shade. */
+html.wiiu.wiiu-light-page .litefinu-lockup {
+    box-sizing: border-box;
+    padding: 12px 16px;
+    border-radius: var(--jf-border-radius, 12px);
+    background: rgb(var(--jf-accent-dark-rgb, 17, 18, 34));
+}
+
+/* The sidebar's mark is the picture: the inline fin the logo color setting switched to is removed,
+   so the picture shows in every color mode. */
+html.wiiu[data-sidebar-logo-color]:not([data-sidebar-logo-color="icon-colors"]) .sidebar-logo-img {
+    display: block !important;
+}
+
+html.wiiu .login-section {
+    min-width: 0;
+    padding: 40px 48px;
+}
+
+/* A section taller than the picture, like the server screen with saved servers, scrolls from its
+   top. Centered, it would spill past the top where no scroll reaches. The auto margins still center
+   a short one. */
+html.wiiu .login-section:not(.hidden) {
+    justify-content: flex-start;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+html.wiiu .login-section::-webkit-scrollbar {
+    display: none;
+}
+
+html.wiiu .login-section > :first-child {
+    margin-top: auto;
+}
+
+html.wiiu .login-section > :last-child {
+    margin-bottom: auto;
+}
+
+html.wiiu .login-actions .btn {
+    min-width: 0;
+    flex: 1 1 0;
+    margin: 0 6px;
+    padding: 16px 8px;
+}
+
+/* The player's bars keep their buttons, times and title inside the safe area. */
+html.wiiu .osd-header {
+    padding: var(--wiiu-y) var(--wiiu-x) 4.8em;
+}
+
+html.wiiu .osd-bottom {
+    padding: 10em var(--wiiu-x) 3em;
+}
+
+/* A long title shortens with an ellipsis and leaves the clock room. */
+html.wiiu .osd-header-left {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+html.wiiu .osd-header-left > * {
+    min-width: 0;
+}
+
+html.wiiu .osd-header-left > .osd-back-btn,
+html.wiiu .osd-header-right {
+    flex: none;
+}
+
+html.wiiu .login-section .login-actions .btn,
+html.wiiu .login-section .login-actions .btn span {
+    font-size: 1.1rem;
+    white-space: nowrap;
+}
+
+html.wiiu .login-actions .btn {
+    height: 66px;
+}
+
+/* The sign-in form keeps its three buttons on the first screen when the picture is scaled up. */
+html.wiiu[data-layout-login="modern"] .section-title {
+    font-size: 2.6rem;
+}
+
+html.wiiu[data-layout-login="modern"] .manual-form-container {
+    margin-bottom: 24px;
+}
+
+html.wiiu[data-layout-login="modern"] .password-section .input-group {
+    margin-bottom: 18px;
+}
+
+html.wiiu[data-layout-login="modern"] .text-input.tv-input {
+    padding-top: 14px;
+    padding-bottom: 14px;
+}
+
+/* The Nearby list sits high enough that its first card shows whole under the Connect button. */
+html.wiiu[data-layout-login="modern"] .discovered-servers {
+    padding-top: 18px;
+}
+
+html.wiiu[data-layout-login="modern"] .discovered-header {
+    margin-bottom: 12px;
+}
+
+html.wiiu[data-layout-login="modern"] .login-actions {
+    margin-top: 12px;
+}
+
+/* The server screen is tight above the Nearby list so that, with a failed-connect line showing,
+   one whole card and the top of the next are on the first screen. The title, field, button, error
+   line and list heading each give up a few pixels of the modern layout's spacing. */
+html.wiiu[data-layout-login="modern"] .server-section .section-title {
+    font-size: 2.2rem;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section .section-title::after {
+    margin-top: 6px;
+    font-size: 1.1rem;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section .input-label {
+    margin-top: 16px;
+    margin-bottom: 10px;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section .server-input-container {
+    margin-bottom: 8px;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section #server-url {
+    margin-bottom: 14px;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section .login-error {
+    margin-top: 8px;
+    margin-bottom: 0;
+    line-height: 1.25;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section .discovered-servers {
+    margin-top: 12px;
+    padding-top: 12px;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section .discovered-header {
+    margin-bottom: 8px;
+}
+
+/* A hero title takes two lines at most. */
+html.wiiu .hero-item-title {
+    font-size: 3.2rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    padding-bottom: 0.2em;
+    margin-bottom: 0;
+}
+
+html.wiiu .osd-title-wrap,
+html.wiiu .osd-title-main,
+html.wiiu .osd-title-secondary {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A long title takes three lines at most, so the play button stays on the first screen. */
+html.wiiu .details-title {
+    font-size: 2.6rem;
+    max-width: 100%;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    padding-bottom: 0.2em;
+    margin-bottom: 4px;
+}
+
+html.wiiu .details-original-title {
+    font-size: 1.3rem;
+}
+
+/* The action row is one line for any title. wiiu-overrides.js sets --wiiu-btn and --wiiu-gap to
+   the largest size at which every button fits, and moves the ones that still don't into the More
+   menu. The row leaves room under it for the focus label. */
+html.wiiu .details-page .details-actions {
+    --wiiu-btn: 66px;
+    --wiiu-gap: 10px;
+    flex-wrap: nowrap;
+    margin-bottom: 64px;
+}
+
+html.wiiu .details-page .details-actions .btn {
+    flex: none;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 var(--wiiu-gap) 0 0 !important;
+}
+
+html.wiiu .details-page .details-actions .btn-icon,
+html.wiiu .details-page:not(.tooltips-disabled) .play-btn {
+    width: var(--wiiu-btn) !important;
+    height: var(--wiiu-btn) !important;
+    min-width: var(--wiiu-btn) !important;
+}
+
+html.wiiu .details-page .details-actions .resume-btn {
+    height: var(--wiiu-btn);
+    padding: 0 calc(var(--wiiu-btn) / 3) !important;
+}
+
+html.wiiu .details-page .details-actions [data-wiiu-more] {
+    display: none !important;
+}
+
+/* The page's side padding takes 60px off the right of the info column, which the buttons need. */
+html.wiiu .details-main-split {
+    padding-right: 24px;
+}
+
+/* The poster is short enough to show whole under the safe area's top and bottom. */
+html.wiiu .hero-poster {
+    width: calc(340px / var(--wiiu-scale, 1));
+    margin-right: 32px;
+    padding-bottom: calc(510px / var(--wiiu-scale, 1));
+}
+
+html.wiiu .hero-poster.landscape {
+    padding-bottom: calc(191px / var(--wiiu-scale, 1));
+}
+
+html.wiiu .hero-poster.square {
+    padding-bottom: calc(340px / var(--wiiu-scale, 1));
+}
+
+/* The GamePad shows this picture at 2/3 size. Gray text stays at 16.5px or more, 11px on the
+   GamePad, and controls stay 66px or more, 44px on the GamePad. */
+html.wiiu .count-indicator,
+html.wiiu .content-subtitle,
+html.wiiu .setting-description,
+html.wiiu .search-empty p,
+html.wiiu .server-item.empty,
+html.wiiu #discovery-status,
+html.wiiu #discovery-status span {
+    font-size: 16.5px;
+}
+
+/* The scan line stays out of the way while the list has servers in it. */
+html.wiiu.wiiu-nearby-known #discovery-status {
+    display: none !important;
+}
+
+/* Wake server shows while a server with a MAC on file isn't answering (see WAKE). */
+html.wiiu .wiiu-wake-btn {
+    display: none;
+}
+
+html.wiiu.wiiu-wake-can .wiiu-wake-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 66px;
+    padding: 0 20px;
+    font-size: 20px;
+    white-space: nowrap;
+}
+
+html.wiiu.wiiu-wake-can .server-input-container .wiiu-wake-btn {
+    width: 100%;
+    margin: 12px 0 0;
+}
+
+html.wiiu.wiiu-wake-can .discovered-header .wiiu-wake-btn {
+    margin: 0 12px 0 auto;
+}
+
+html.wiiu .wiiu-wake-status {
+    font-size: 16.5px;
+    margin: 8px 0 0;
+    white-space: normal;
+}
+
+html.wiiu .card-subtitle {
+    font-size: max(17px, calc(1rem * var(--card-title-font-scale, 1)));
+}
+
+html.wiiu .tab-btn,
+html.wiiu .control-btn,
+html.wiiu .settings-menu-btn,
+html.wiiu .btn-icon,
+html.wiiu .osd-btn,
+html.wiiu .alpha-btn,
+html.wiiu .playback-info-close,
+html.wiiu .setting-action-btn {
+    min-height: 66px;
+}
+
+html.wiiu .btn-icon,
+html.wiiu .osd-btn,
+html.wiiu .playback-info-close,
+html.wiiu .alpha-btn {
+    min-width: 66px;
+}
+
+/* The letters are 66px wide with no gap, which keeps them on two rows, not three. */
+html.wiiu .alpha-btn {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+/* A card's title takes two lines with an ellipsis. The scrolling title the app starts on the
+   focused card cuts the first letters off, so the title stays put. */
+html.wiiu .media-card .card-title,
+html.wiiu .media-card.focused .card-title.marquee-active {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+    max-height: 2.5em;
+}
+
+html.wiiu .media-card .card-title span,
+html.wiiu .media-card.focused .card-title.marquee-active span {
+    display: inline;
+    white-space: normal;
+    animation: none;
+}
+
+html.wiiu .library-grid .card-info {
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+/* A row has room beside its first and last card for the focused card to grow into. */
+html.wiiu .row-items {
+    margin-left: -12px;
+    margin-right: -12px;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+/* The picture size factor from the app's LITEFINU_UI_SCALE, 1 to 1.25. Pages lay out as if the
+   picture were that much smaller, so everything on them comes out that much bigger. */
+html.wiiu #page-container,
+html.wiiu #sidebar-container {
+    zoom: var(--wiiu-scale, 1);
+}
+
+/* The About credits are two lines: Litefin's, then the port's. */
+html.wiiu .about-credits {
+    white-space: pre-line;
+}
+
+/* The Library flyout. Litefin hides every sidebar label until the sidebar is hovered, which a D-pad
+   never does, so each row's name is shown here. Rows are 66px, the label is white on the dark
+   flyout or on the accent darkened by a fifth, and the flyout never runs wider than its names. */
+html.wiiu #sidebar-container #sidebar-sub-libraries {
+    width: 300px !important;
+    min-width: 0 !important;
+    max-height: calc((100vh - 72px) / var(--wiiu-scale, 1)) !important;
+}
+
+html.wiiu #sidebar-container #sidebar-sub-libraries .library-item {
+    height: 66px !important;
+    min-height: 66px !important;
+    color: #fff !important;
+}
+
+html.wiiu #sidebar-container #sidebar-sub-libraries .library-item .item-text {
+    display: block !important;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 1.25rem !important;
+    color: #fff !important;
+    text-align: left;
+}
+
+html.wiiu #sidebar-container #sidebar-sub-libraries .library-item:focus,
+html.wiiu #sidebar-container #sidebar-sub-libraries .library-item.focused,
+html.wiiu #sidebar-container #sidebar-sub-libraries .library-item:hover {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)) !important;
+    color: #fff !important;
+}
+
+/* A live channel has no run time, so its seekbar row and times are hidden and a LIVE badge takes the first place in the right controls, dimmer while the playhead is behind the live edge. */
+html.wiiu .wiiu-live-badge {
+    display: none;
+    width: auto;
+    padding: 0 18px;
+    font-size: 1.5em;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 6px;
+    background: transparent;
+}
+
+html.wiiu.wiiu-live .wiiu-live-badge {
+    display: inline-block;
+}
+
+html.wiiu.wiiu-live .osd-slider-row {
+    display: none;
+}
+
+html.wiiu.wiiu-live-behind .wiiu-live-badge {
+    opacity: 0.55;
+}
+
+html.wiiu .wiiu-still-starting {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% + 56px);
+    text-align: center;
+    font-size: 22px;
+    color: var(--jf-text-secondary, #bbb);
+}
+
+/* The focus look: the focused control is filled with the theme's accent and its text turns to
+   whichever of black and white reads better on it, so a control never grows, gets a ring or draws
+   outside its box. A control that is already accent colored (the primary button, a selected tab
+   or pill) takes white with the accent's dark shade as text on a dark page, and the dark shade
+   with white text on a light one, so it still changes. The accent and its dark shade are the
+   theme's own variables; the inks and the light page case are set by wiiu-overrides.js on every
+   theme change, and the values here stand until it runs. */
+html.wiiu {
+    --wiiu-focus-fill: var(--jf-accent, #6b6ede);
+    --wiiu-focus-ink: #000;
+    --wiiu-focus-alt-fill: #fff;
+    --wiiu-focus-alt-ink: rgb(var(--jf-accent-dark-rgb, 17, 18, 34));
+    --wiiu-focus-alt-icon: invert(1);
+}
+
+/* The Connect button's icon is a white picture, so it turns dark on the white focus fill. */
+html.wiiu .connect-btn.focused span::before,
+html.wiiu .connect-btn:focus span::before {
+    -webkit-filter: var(--wiiu-focus-alt-icon);
+    filter: var(--wiiu-focus-alt-icon);
+}
+
+html.wiiu .btn.focused,
+html.wiiu .btn:focus,
+html.wiiu .btn-primary.focused,
+html.wiiu .btn-primary:focus,
+html.wiiu .btn-secondary.focused,
+html.wiiu .btn-secondary:focus,
+html.wiiu .btn-danger.focused,
+html.wiiu .btn-danger:focus,
+html.wiiu .nav-btn.focused,
+html.wiiu .nav-btn:focus,
+html.wiiu .back-btn.focused,
+html.wiiu .back-btn:focus,
+html.wiiu .btn-icon-small.focused,
+html.wiiu .btn-icon-small:focus,
+html.wiiu .btn-icon.focused,
+html.wiiu .btn-icon:focus,
+html.wiiu .btn-icon-text.focused,
+html.wiiu .btn-icon-text:focus,
+html.wiiu .connect-btn.focused,
+html.wiiu .connect-btn:focus,
+html.wiiu .alpha-btn.focused,
+html.wiiu .alpha-btn:focus,
+html.wiiu .tab-btn.focused,
+html.wiiu .tab-btn:focus,
+html.wiiu .control-btn.focused,
+html.wiiu .control-btn:focus,
+html.wiiu .person-tab-btn.focused,
+html.wiiu .person-tab-btn:focus,
+html.wiiu .ltv-tab-btn.focused,
+html.wiiu .ltv-tab-btn:focus,
+html.wiiu .image-tab-btn.focused,
+html.wiiu .image-tab-btn:focus,
+html.wiiu .meta-chip.focused,
+html.wiiu .meta-chip:focus,
+html.wiiu .modal-filter-pill.focused,
+html.wiiu .modal-filter-pill:focus,
+html.wiiu .filter-category-btn.focused,
+html.wiiu .filter-category-btn:focus,
+html.wiiu .modal-action-btn.focused,
+html.wiiu .modal-action-btn:focus,
+html.wiiu .modal-close-btn.focused,
+html.wiiu .modal-close-btn:focus,
+html.wiiu .select-btn.focused,
+html.wiiu .select-btn:focus,
+html.wiiu .pagination-btn.focused,
+html.wiiu .pagination-btn:focus,
+html.wiiu .empty-state-btn.focused,
+html.wiiu .empty-state-btn:focus,
+html.wiiu .episode-action-btn.focused,
+html.wiiu .episode-action-btn:focus,
+html.wiiu .see-more-btn.focused,
+html.wiiu .see-more-btn:focus,
+html.wiiu .provider-btn.focused,
+html.wiiu .provider-btn:focus,
+html.wiiu .play-btn.focused,
+html.wiiu .play-btn:focus,
+html.wiiu .resume-btn.focused,
+html.wiiu .resume-btn:focus,
+html.wiiu .favorite-btn.focused,
+html.wiiu .favorite-btn:focus,
+html.wiiu .switch-user-btn.focused,
+html.wiiu .switch-user-btn:focus,
+html.wiiu .profiles-sign-out-btn.focused,
+html.wiiu .profiles-sign-out-btn:focus,
+html.wiiu .profiles-switch-server-btn.focused,
+html.wiiu .profiles-switch-server-btn:focus,
+html.wiiu .profiles-dialog-cancel.focused,
+html.wiiu .profiles-dialog-cancel:focus,
+html.wiiu .profiles-dialog-confirm.focused,
+html.wiiu .profiles-dialog-confirm:focus,
+html.wiiu .syncplay-btn.focused,
+html.wiiu .syncplay-btn:focus,
+html.wiiu .syncplay-btn-danger.focused,
+html.wiiu .syncplay-btn-danger:focus,
+html.wiiu .text-input.focused,
+html.wiiu .text-input:focus,
+html.wiiu .search-input.focused,
+html.wiiu .search-input:focus,
+html.wiiu .server-url-input.focused,
+html.wiiu .server-url-input:focus,
+html.wiiu .playlist-name-input.focused,
+html.wiiu .playlist-name-input:focus,
+html.wiiu .identify-input.focused,
+html.wiiu .identify-input:focus,
+html.wiiu .fav-lang-search-input.focused,
+html.wiiu .fav-lang-search-input:focus,
+html.wiiu .modal-select.focused,
+html.wiiu .modal-select:focus,
+html.wiiu .modal-option-btn.focused,
+html.wiiu .modal-option-btn:focus,
+html.wiiu .select-option.focused,
+html.wiiu .select-option:focus,
+html.wiiu .server-item.focused,
+html.wiiu .server-item:focus,
+html.wiiu .user-card.focused,
+html.wiiu .user-card:focus,
+html.wiiu .profiles-card.focused,
+html.wiiu .profiles-card:focus,
+html.wiiu .setting-item.focused,
+html.wiiu .setting-item:focus,
+html.wiiu .track-option.focused,
+html.wiiu .track-option:focus,
+html.wiiu .trailer-option.focused,
+html.wiiu .trailer-option:focus,
+html.wiiu .subtitle-result-btn.focused,
+html.wiiu .subtitle-result-btn:focus,
+html.wiiu .syncplay-group-item.focused,
+html.wiiu .syncplay-group-item:focus {
+    outline: none !important;
+    box-shadow: none !important;
+    -webkit-transform: none !important;
+    transform: none !important;
+    background-color: var(--wiiu-focus-fill) !important;
+    background-image: none !important;
+    border-color: var(--wiiu-focus-fill) !important;
+    color: var(--wiiu-focus-ink) !important;
+    opacity: 1 !important;
+    text-decoration: none !important;
+}
+
+html.wiiu .btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-primary.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-secondary.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-danger.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .nav-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .back-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-small.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-text.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .connect-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .alpha-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .tab-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .control-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .person-tab-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .ltv-tab-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .image-tab-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .meta-chip.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-filter-pill.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .filter-category-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-action-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-close-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .pagination-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .empty-state-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .episode-action-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .see-more-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .provider-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .play-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .resume-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .favorite-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .switch-user-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-sign-out-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-switch-server-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-cancel.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-confirm.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn-danger.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-option-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-option.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-item.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .user-card.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-card.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .setting-item.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .track-option.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .trailer-option.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .subtitle-result-btn.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-group-item.focused *:not([class*="badge"]):not(svg):not(path) {
+    color: inherit !important;
+}
+
+html.wiiu .btn.active.focused,
+html.wiiu .btn.selected.focused,
+html.wiiu .btn[aria-pressed="true"].focused,
+html.wiiu .btn.on.focused,
+html.wiiu .btn-primary.active.focused,
+html.wiiu .btn-primary.selected.focused,
+html.wiiu .btn-primary[aria-pressed="true"].focused,
+html.wiiu .btn-primary.on.focused,
+html.wiiu .btn-secondary.active.focused,
+html.wiiu .btn-secondary.selected.focused,
+html.wiiu .btn-secondary[aria-pressed="true"].focused,
+html.wiiu .btn-secondary.on.focused,
+html.wiiu .btn-danger.active.focused,
+html.wiiu .btn-danger.selected.focused,
+html.wiiu .btn-danger[aria-pressed="true"].focused,
+html.wiiu .btn-danger.on.focused,
+html.wiiu .nav-btn.active.focused,
+html.wiiu .nav-btn.selected.focused,
+html.wiiu .nav-btn[aria-pressed="true"].focused,
+html.wiiu .nav-btn.on.focused,
+html.wiiu .back-btn.active.focused,
+html.wiiu .back-btn.selected.focused,
+html.wiiu .back-btn[aria-pressed="true"].focused,
+html.wiiu .back-btn.on.focused,
+html.wiiu .btn-icon-small.active.focused,
+html.wiiu .btn-icon-small.selected.focused,
+html.wiiu .btn-icon-small[aria-pressed="true"].focused,
+html.wiiu .btn-icon-small.on.focused,
+html.wiiu .btn-icon.active.focused,
+html.wiiu .btn-icon.selected.focused,
+html.wiiu .btn-icon[aria-pressed="true"].focused,
+html.wiiu .btn-icon.on.focused,
+html.wiiu .btn-icon-text.active.focused,
+html.wiiu .btn-icon-text.selected.focused,
+html.wiiu .btn-icon-text[aria-pressed="true"].focused,
+html.wiiu .btn-icon-text.on.focused,
+html.wiiu .connect-btn.active.focused,
+html.wiiu .connect-btn.selected.focused,
+html.wiiu .connect-btn[aria-pressed="true"].focused,
+html.wiiu .connect-btn.on.focused,
+html.wiiu .alpha-btn.active.focused,
+html.wiiu .alpha-btn.selected.focused,
+html.wiiu .alpha-btn[aria-pressed="true"].focused,
+html.wiiu .alpha-btn.on.focused,
+html.wiiu .tab-btn.active.focused,
+html.wiiu .tab-btn.selected.focused,
+html.wiiu .tab-btn[aria-pressed="true"].focused,
+html.wiiu .tab-btn.on.focused,
+html.wiiu .control-btn.active.focused,
+html.wiiu .control-btn.selected.focused,
+html.wiiu .control-btn[aria-pressed="true"].focused,
+html.wiiu .control-btn.on.focused,
+html.wiiu .person-tab-btn.active.focused,
+html.wiiu .person-tab-btn.selected.focused,
+html.wiiu .person-tab-btn[aria-pressed="true"].focused,
+html.wiiu .person-tab-btn.on.focused,
+html.wiiu .ltv-tab-btn.active.focused,
+html.wiiu .ltv-tab-btn.selected.focused,
+html.wiiu .ltv-tab-btn[aria-pressed="true"].focused,
+html.wiiu .ltv-tab-btn.on.focused,
+html.wiiu .image-tab-btn.active.focused,
+html.wiiu .image-tab-btn.selected.focused,
+html.wiiu .image-tab-btn[aria-pressed="true"].focused,
+html.wiiu .image-tab-btn.on.focused,
+html.wiiu .meta-chip.active.focused,
+html.wiiu .meta-chip.selected.focused,
+html.wiiu .meta-chip[aria-pressed="true"].focused,
+html.wiiu .meta-chip.on.focused,
+html.wiiu .modal-filter-pill.active.focused,
+html.wiiu .modal-filter-pill.selected.focused,
+html.wiiu .modal-filter-pill[aria-pressed="true"].focused,
+html.wiiu .modal-filter-pill.on.focused,
+html.wiiu .filter-category-btn.active.focused,
+html.wiiu .filter-category-btn.selected.focused,
+html.wiiu .filter-category-btn[aria-pressed="true"].focused,
+html.wiiu .filter-category-btn.on.focused,
+html.wiiu .modal-action-btn.active.focused,
+html.wiiu .modal-action-btn.selected.focused,
+html.wiiu .modal-action-btn[aria-pressed="true"].focused,
+html.wiiu .modal-action-btn.on.focused,
+html.wiiu .modal-close-btn.active.focused,
+html.wiiu .modal-close-btn.selected.focused,
+html.wiiu .modal-close-btn[aria-pressed="true"].focused,
+html.wiiu .modal-close-btn.on.focused,
+html.wiiu .select-btn.active.focused,
+html.wiiu .select-btn.selected.focused,
+html.wiiu .select-btn[aria-pressed="true"].focused,
+html.wiiu .select-btn.on.focused,
+html.wiiu .pagination-btn.active.focused,
+html.wiiu .pagination-btn.selected.focused,
+html.wiiu .pagination-btn[aria-pressed="true"].focused,
+html.wiiu .pagination-btn.on.focused,
+html.wiiu .empty-state-btn.active.focused,
+html.wiiu .empty-state-btn.selected.focused,
+html.wiiu .empty-state-btn[aria-pressed="true"].focused,
+html.wiiu .empty-state-btn.on.focused,
+html.wiiu .episode-action-btn.active.focused,
+html.wiiu .episode-action-btn.selected.focused,
+html.wiiu .episode-action-btn[aria-pressed="true"].focused,
+html.wiiu .episode-action-btn.on.focused,
+html.wiiu .see-more-btn.active.focused,
+html.wiiu .see-more-btn.selected.focused,
+html.wiiu .see-more-btn[aria-pressed="true"].focused,
+html.wiiu .see-more-btn.on.focused,
+html.wiiu .provider-btn.active.focused,
+html.wiiu .provider-btn.selected.focused,
+html.wiiu .provider-btn[aria-pressed="true"].focused,
+html.wiiu .provider-btn.on.focused,
+html.wiiu .play-btn.active.focused,
+html.wiiu .play-btn.selected.focused,
+html.wiiu .play-btn[aria-pressed="true"].focused,
+html.wiiu .play-btn.on.focused,
+html.wiiu .resume-btn.active.focused,
+html.wiiu .resume-btn.selected.focused,
+html.wiiu .resume-btn[aria-pressed="true"].focused,
+html.wiiu .resume-btn.on.focused,
+html.wiiu .favorite-btn.active.focused,
+html.wiiu .favorite-btn.selected.focused,
+html.wiiu .favorite-btn[aria-pressed="true"].focused,
+html.wiiu .favorite-btn.on.focused,
+html.wiiu .switch-user-btn.active.focused,
+html.wiiu .switch-user-btn.selected.focused,
+html.wiiu .switch-user-btn[aria-pressed="true"].focused,
+html.wiiu .switch-user-btn.on.focused,
+html.wiiu .profiles-sign-out-btn.active.focused,
+html.wiiu .profiles-sign-out-btn.selected.focused,
+html.wiiu .profiles-sign-out-btn[aria-pressed="true"].focused,
+html.wiiu .profiles-sign-out-btn.on.focused,
+html.wiiu .profiles-switch-server-btn.active.focused,
+html.wiiu .profiles-switch-server-btn.selected.focused,
+html.wiiu .profiles-switch-server-btn[aria-pressed="true"].focused,
+html.wiiu .profiles-switch-server-btn.on.focused,
+html.wiiu .profiles-dialog-cancel.active.focused,
+html.wiiu .profiles-dialog-cancel.selected.focused,
+html.wiiu .profiles-dialog-cancel[aria-pressed="true"].focused,
+html.wiiu .profiles-dialog-cancel.on.focused,
+html.wiiu .profiles-dialog-confirm.active.focused,
+html.wiiu .profiles-dialog-confirm.selected.focused,
+html.wiiu .profiles-dialog-confirm[aria-pressed="true"].focused,
+html.wiiu .profiles-dialog-confirm.on.focused,
+html.wiiu .syncplay-btn.active.focused,
+html.wiiu .syncplay-btn.selected.focused,
+html.wiiu .syncplay-btn[aria-pressed="true"].focused,
+html.wiiu .syncplay-btn.on.focused,
+html.wiiu .syncplay-btn-danger.active.focused,
+html.wiiu .syncplay-btn-danger.selected.focused,
+html.wiiu .syncplay-btn-danger[aria-pressed="true"].focused,
+html.wiiu .syncplay-btn-danger.on.focused,
+html.wiiu .text-input.active.focused,
+html.wiiu .text-input.selected.focused,
+html.wiiu .text-input[aria-pressed="true"].focused,
+html.wiiu .text-input.on.focused,
+html.wiiu .search-input.active.focused,
+html.wiiu .search-input.selected.focused,
+html.wiiu .search-input[aria-pressed="true"].focused,
+html.wiiu .search-input.on.focused,
+html.wiiu .server-url-input.active.focused,
+html.wiiu .server-url-input.selected.focused,
+html.wiiu .server-url-input[aria-pressed="true"].focused,
+html.wiiu .server-url-input.on.focused,
+html.wiiu .playlist-name-input.active.focused,
+html.wiiu .playlist-name-input.selected.focused,
+html.wiiu .playlist-name-input[aria-pressed="true"].focused,
+html.wiiu .playlist-name-input.on.focused,
+html.wiiu .identify-input.active.focused,
+html.wiiu .identify-input.selected.focused,
+html.wiiu .identify-input[aria-pressed="true"].focused,
+html.wiiu .identify-input.on.focused,
+html.wiiu .fav-lang-search-input.active.focused,
+html.wiiu .fav-lang-search-input.selected.focused,
+html.wiiu .fav-lang-search-input[aria-pressed="true"].focused,
+html.wiiu .fav-lang-search-input.on.focused,
+html.wiiu .modal-select.active.focused,
+html.wiiu .modal-select.selected.focused,
+html.wiiu .modal-select[aria-pressed="true"].focused,
+html.wiiu .modal-select.on.focused,
+html.wiiu .modal-option-btn.active.focused,
+html.wiiu .modal-option-btn.selected.focused,
+html.wiiu .modal-option-btn[aria-pressed="true"].focused,
+html.wiiu .modal-option-btn.on.focused,
+html.wiiu .select-option.active.focused,
+html.wiiu .select-option.selected.focused,
+html.wiiu .select-option[aria-pressed="true"].focused,
+html.wiiu .select-option.on.focused,
+html.wiiu .server-item.active.focused,
+html.wiiu .server-item.selected.focused,
+html.wiiu .server-item[aria-pressed="true"].focused,
+html.wiiu .server-item.on.focused,
+html.wiiu .user-card.active.focused,
+html.wiiu .user-card.selected.focused,
+html.wiiu .user-card[aria-pressed="true"].focused,
+html.wiiu .user-card.on.focused,
+html.wiiu .profiles-card.active.focused,
+html.wiiu .profiles-card.selected.focused,
+html.wiiu .profiles-card[aria-pressed="true"].focused,
+html.wiiu .profiles-card.on.focused,
+html.wiiu .setting-item.active.focused,
+html.wiiu .setting-item.selected.focused,
+html.wiiu .setting-item[aria-pressed="true"].focused,
+html.wiiu .setting-item.on.focused,
+html.wiiu .track-option.active.focused,
+html.wiiu .track-option.selected.focused,
+html.wiiu .track-option[aria-pressed="true"].focused,
+html.wiiu .track-option.on.focused,
+html.wiiu .trailer-option.active.focused,
+html.wiiu .trailer-option.selected.focused,
+html.wiiu .trailer-option[aria-pressed="true"].focused,
+html.wiiu .trailer-option.on.focused,
+html.wiiu .subtitle-result-btn.active.focused,
+html.wiiu .subtitle-result-btn.selected.focused,
+html.wiiu .subtitle-result-btn[aria-pressed="true"].focused,
+html.wiiu .subtitle-result-btn.on.focused,
+html.wiiu .syncplay-group-item.active.focused,
+html.wiiu .syncplay-group-item.selected.focused,
+html.wiiu .syncplay-group-item[aria-pressed="true"].focused,
+html.wiiu .syncplay-group-item.on.focused,
+html.wiiu .btn-primary.focused,
+html.wiiu .connect-btn.focused {
+    background-color: var(--wiiu-focus-alt-fill) !important;
+    border-color: var(--wiiu-focus-alt-fill) !important;
+    color: var(--wiiu-focus-alt-ink) !important;
+}
+
+html.wiiu .btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-primary.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-primary.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-primary[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-primary.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-secondary.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-secondary.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-secondary[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-secondary.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-danger.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-danger.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-danger[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-danger.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .nav-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .nav-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .nav-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .nav-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .back-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .back-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .back-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .back-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-small.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-small.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-small[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-small.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-text.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-text.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-text[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-icon-text.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .connect-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .connect-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .connect-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .connect-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .alpha-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .alpha-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .alpha-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .alpha-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .tab-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .tab-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .tab-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .tab-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .control-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .control-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .control-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .control-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .person-tab-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .person-tab-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .person-tab-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .person-tab-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .ltv-tab-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .ltv-tab-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .ltv-tab-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .ltv-tab-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .image-tab-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .image-tab-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .image-tab-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .image-tab-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .meta-chip.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .meta-chip.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .meta-chip[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .meta-chip.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-filter-pill.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-filter-pill.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-filter-pill[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-filter-pill.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .filter-category-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .filter-category-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .filter-category-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .filter-category-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-action-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-action-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-action-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-action-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-close-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-close-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-close-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-close-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .pagination-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .pagination-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .pagination-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .pagination-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .empty-state-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .empty-state-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .empty-state-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .empty-state-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .episode-action-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .episode-action-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .episode-action-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .episode-action-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .see-more-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .see-more-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .see-more-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .see-more-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .provider-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .provider-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .provider-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .provider-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .play-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .play-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .play-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .play-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .resume-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .resume-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .resume-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .resume-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .favorite-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .favorite-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .favorite-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .favorite-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .switch-user-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .switch-user-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .switch-user-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .switch-user-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-sign-out-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-sign-out-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-sign-out-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-sign-out-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-switch-server-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-switch-server-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-switch-server-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-switch-server-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-cancel.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-cancel.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-cancel[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-cancel.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-confirm.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-confirm.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-confirm[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-dialog-confirm.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn-danger.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn-danger.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn-danger[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-btn-danger.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .text-input.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .text-input.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .text-input[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .text-input.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .search-input.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .search-input.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .search-input[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .search-input.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-url-input.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-url-input.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-url-input[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-url-input.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .playlist-name-input.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .playlist-name-input.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .playlist-name-input[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .playlist-name-input.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .identify-input.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .identify-input.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .identify-input[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .identify-input.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .fav-lang-search-input.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .fav-lang-search-input.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .fav-lang-search-input[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .fav-lang-search-input.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-select.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-select.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-select[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-select.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-option-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-option-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-option-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .modal-option-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-option.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-option.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-option[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .select-option.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-item.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-item.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-item[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .server-item.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .user-card.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .user-card.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .user-card[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .user-card.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-card.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-card.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-card[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .profiles-card.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .setting-item.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .setting-item.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .setting-item[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .setting-item.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .track-option.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .track-option.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .track-option[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .track-option.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .trailer-option.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .trailer-option.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .trailer-option[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .trailer-option.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .subtitle-result-btn.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .subtitle-result-btn.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .subtitle-result-btn[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .subtitle-result-btn.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-group-item.active.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-group-item.selected.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-group-item[aria-pressed="true"].focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .syncplay-group-item.on.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .btn-primary.focused *:not([class*="badge"]):not(svg):not(path),
+html.wiiu .connect-btn.focused *:not([class*="badge"]):not(svg):not(path) {
+    color: inherit !important;
+}
+
+html.wiiu .text-input.focused,
+html.wiiu .text-input:focus,
+html.wiiu .search-input.focused,
+html.wiiu .search-input:focus,
+html.wiiu .server-url-input.focused,
+html.wiiu .server-url-input:focus,
+html.wiiu .playlist-name-input.focused,
+html.wiiu .playlist-name-input:focus,
+html.wiiu .identify-input.focused,
+html.wiiu .identify-input:focus,
+html.wiiu .fav-lang-search-input.focused,
+html.wiiu .fav-lang-search-input:focus {
+    -webkit-text-fill-color: currentColor;
+    caret-color: currentColor;
+}
+
+html.wiiu .text-input.focused::placeholder,
+html.wiiu .text-input:focus::placeholder,
+html.wiiu .search-input.focused::placeholder,
+html.wiiu .search-input:focus::placeholder,
+html.wiiu .server-url-input.focused::placeholder,
+html.wiiu .server-url-input:focus::placeholder,
+html.wiiu .playlist-name-input.focused::placeholder,
+html.wiiu .playlist-name-input:focus::placeholder,
+html.wiiu .identify-input.focused::placeholder,
+html.wiiu .identify-input:focus::placeholder,
+html.wiiu .fav-lang-search-input.focused::placeholder,
+html.wiiu .fav-lang-search-input:focus::placeholder {
+    color: inherit !important;
+    opacity: 0.7;
+}
+
+/* A card is filled behind its picture and caption. The picture's own ring is gone and a shade of the
+   accent goes over the picture, inside its box, so the card reads as selected without growing. */
+html.wiiu .media-card.focused,
+html.wiiu .media-card:focus {
+    -webkit-transform: none !important;
+    transform: none !important;
+    background-color: var(--wiiu-focus-fill) !important;
+    background-clip: border-box !important;
+    color: var(--wiiu-focus-ink) !important;
+    border-radius: calc(var(--jf-border-radius, 12px) + 6px);
+    outline: none !important;
+}
+
+html.wiiu .media-card.focused .card-image,
+html.wiiu .media-card:focus .card-image {
+    -webkit-transform: none !important;
+    transform: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+html.wiiu .media-card.focused .card-image::after,
+html.wiiu .media-card:focus .card-image::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border: 0 !important;
+    border-radius: inherit;
+    box-shadow: none !important;
+    background: rgba(var(--jf-accent-rgb, 107, 110, 222), 0.22);
+    pointer-events: none;
+    z-index: 10;
+}
+
+html.wiiu .media-card.focused .card-info,
+html.wiiu .media-card.focused .card-info *,
+html.wiiu .media-card:focus .card-info,
+html.wiiu .media-card:focus .card-info * {
+    color: var(--wiiu-focus-ink) !important;
+}
+
+/* pressed.js puts .pressed on whatever a finger is down on, then .press-out on the way back. */
+html.wiiu .pressed { transform: scale(0.97) !important; opacity: 0.7 !important; transition: transform 60ms ease-out, opacity 60ms ease-out !important; }
+html.wiiu .press-out { transition: transform 120ms ease-out, opacity 120ms ease-out !important; }
+
+/* Up while refused settings writes wait for their next retry, inside the 5% safe area. */
+html.wiiu #wiiu-unsaved {
+    position: fixed;
+    left: 5%;
+    bottom: 5%;
+    z-index: 10000;
+    padding: 12px 20px;
+    border-radius: var(--jf-border-radius, 12px);
+    background: var(--jf-background-alt, #1c1c1c);
+    color: var(--jf-text-primary, #fff);
+    font-size: 22px;
+    pointer-events: none;
+}
+
+/* The Share to Miiverse question and its status box, over the whole picture. The card is in the
+   theme's colors, so it follows every theme: the band and Yes are the accent, Cancel the theme's
+   button color. The focus look is the one above: Cancel takes the accent fill and Yes, already
+   accent colored, the alternate fill. The GamePad shows the same card at two thirds. */
+html.wiiu #wiiu-share {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--jf-overlay-bg, rgba(0, 0, 0, 0.7));
+}
+
+html.wiiu .wiiu-share-card {
+    width: 820px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--jf-border-radius, 12px);
+    background: var(--jf-background-alt, #1c1c1c);
+    color: var(--jf-text-primary, #fff);
+}
+
+html.wiiu .wiiu-share-band {
+    display: flex;
+    align-items: center;
+    padding: 20px 34px;
+    background: var(--jf-accent, #00a4dc);
+}
+
+html.wiiu .wiiu-share-band svg {
+    flex: none;
+    margin-right: 22px;
+}
+
+html.wiiu .wiiu-share-band span {
+    color: #fff;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+html.wiiu .wiiu-share-body {
+    padding: 40px 44px 44px;
+}
+
+html.wiiu .wiiu-share-working .wiiu-share-body {
+    padding: 52px 44px 56px;
+}
+
+html.wiiu .wiiu-share-ask {
+    margin: 0 0 36px;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+html.wiiu .wiiu-share-row {
+    display: flex;
+    justify-content: flex-end;
+}
+
+html.wiiu .wiiu-share-row button {
+    height: 68px;
+    min-width: 200px;
+    margin-left: 20px;
+    padding: 0 34px;
+    border: 0;
+    border-radius: var(--jf-border-radius, 8px);
+    font-family: inherit;
+    font-size: 28px;
+    font-weight: 600;
+    outline: none;
+}
+
+html.wiiu .wiiu-share-cancel {
+    background: var(--jf-button-bg, rgba(255, 255, 255, 0.12));
+    color: var(--jf-text-primary, #fff);
+}
+
+html.wiiu .wiiu-share-yes {
+    background: var(--jf-accent, #00a4dc);
+    color: var(--wiiu-focus-ink);
+}
+
+html.wiiu .wiiu-share-cancel.focused,
+html.wiiu .wiiu-share-cancel:focus {
+    background: var(--wiiu-focus-fill);
+    color: var(--wiiu-focus-ink);
+}
+
+html.wiiu .wiiu-share-yes.focused,
+html.wiiu .wiiu-share-yes:focus {
+    background: var(--wiiu-focus-alt-fill);
+    color: var(--wiiu-focus-alt-ink);
+}
+
+html.wiiu .wiiu-share-wait {
+    display: flex;
+    align-items: center;
+    font-size: 36px;
+    font-weight: 700;
+}
+
+/* Litefin's .loading-spinner-small, a thin ring with an accent arc, at 72px. */
+html.wiiu .wiiu-share-spin {
+    flex: none;
+    box-sizing: border-box;
+    width: 72px;
+    height: 72px;
+    margin-right: 28px;
+    border: 4px solid var(--jf-text-tertiary, #666);
+    border-top-color: var(--jf-accent, #00a4dc);
+    border-radius: 50%;
+    animation: wiiu-share-spin 1s linear infinite;
+}
+
+@keyframes wiiu-share-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* A refused or failed share's words, for 5 s, where #wiiu-unsaved shows. */
+html.wiiu #wiiu-share-note {
+    position: fixed;
+    left: 5%;
+    bottom: 5%;
+    z-index: 10000;
+    max-width: 60%;
+    padding: 12px 20px;
+    border-radius: var(--jf-border-radius, 12px);
+    background: var(--jf-background-alt, #1c1c1c);
+    color: var(--jf-text-primary, #fff);
+    font-size: 22px;
+    pointer-events: none;
+}

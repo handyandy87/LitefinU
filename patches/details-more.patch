@@ -1,0 +1,34 @@
+--- a/src/pages/DetailsPage.js
++++ b/src/pages/DetailsPage.js
+@@ -5287,6 +5287,20 @@ class DetailsPage extends Page {
+             }
+         }
+ 
++        // LitefinU: the actions the details row moved out to stay on one line.
++        const wiiuMoved = Array.from(this.$('#actions')?.querySelectorAll('[data-wiiu-more]') || []);
++        // A label is the button's aria-label or tooltip, then its text, then its icon's name from
++        // the class (ghost-btn is Ghost), so a moved action never lists as an empty line.
++        const wiiuLabel = (b) => {
++            const named = b.getAttribute('aria-label') || b.getAttribute('data-tooltip') || (b.textContent || '').trim();
++            if (named) return named;
++            const icon = Array.from(b.classList).find((c) => /-btn$/.test(c) && c !== 'btn');
++            return icon ? icon.replace(/-btn$/, '').replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Action';
++        };
++        wiiuMoved.forEach((b, i) => {
++            options.push({ id: 'wiiu-more-' + i, label: wiiuLabel(b) });
++        });
++
+         const optionsHtml =
+             options.length === 0
+                 ? `
+@@ -5565,6 +5579,10 @@ class DetailsPage extends Page {
+                 } else if (id === 'delete') {
+                     // Transition to confirmation dialog
+                     this._showDeleteConfirmation(itemId);
++                } else if (id.startsWith('wiiu-more-')) {
++                    const moved = wiiuMoved[Number(id.slice(10))];
++                    this._closeMoreMenu();
++                    if (moved) moved.click();
+                 }
+             };
+         });

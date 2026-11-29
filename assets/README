@@ -1,0 +1,3 @@
+LitefinU's own artwork: the icon, the splash (also the boot screen), the banner and the two tiles. fetch.sh copies these over Litefin's files of the same names before it builds the web app.
+
+litefinu-lockup.png, icon-130.png and icon-80.png are cropped and resized from banner-dark.png by branding/make_branding.py, with nothing redrawn. The page draws them: the lockup on the sign-in screen, the mark in the sidebar header and as the favicon.

@@ -1,0 +1,24 @@
+{
+ "responseContext": {},
+ "playabilityStatus": {
+  "status": "LOGIN_REQUIRED",
+  "reason": "Sign in to confirm your age",
+  "errorScreen": {
+   "playerErrorMessageRenderer": {}
+  }
+ },
+ "videoDetails": {
+  "videoId": "madeupid001",
+  "title": "Made Up Movie Trailer",
+  "lengthSeconds": "150",
+  "channelId": "UCmadeup",
+  "isOwnerViewing": false,
+  "isCrawlable": true,
+  "allowRatings": true,
+  "viewCount": "1000",
+  "author": "Made Up Studio",
+  "isPrivate": false,
+  "isUnpluggedCorpus": false,
+  "isLiveContent": false
+ }
+}

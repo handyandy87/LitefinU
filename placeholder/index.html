@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LitefinU</title>
+<style>
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #101010; color: #eee; font: 26px sans-serif; text-align: center; }
+h1 { margin: 0 0 20px; font-size: 44px; }
+p { margin: 8px 120px; color: #aaa; }
+code { color: #eee; }
+#keys { margin-top: 28px; min-height: 200px; font: 24px monospace; color: #8cf; }
+#keys div { margin: 4px; }
+</style>
+</head>
+<body>
+<h1>No Litefin web app in this build</h1>
+<p>This app was built without Litefin's web app. Build it with <code>fetch.sh</code> run first, or put the
+address of a computer serving it in the first line of <code>sd:/wiiu/litefinu/start.txt</code>.</p>
+<p>Press a button to see the key it sends.</p>
+<div id="keys"></div>
+<script>
+// The last few keys the page got, with the keyCode and key Litefin's handler would read.
+var shown = [];
+document.addEventListener("keydown", function (event) {
+    shown.unshift("keydown " + event.keyCode + " " + (event.key || "(no key)"));
+    shown = shown.slice(0, 6);
+    var list = document.getElementById("keys");
+    list.textContent = "";
+    for (var i = 0; i < shown.length; ++i) {
+        var line = document.createElement("div");
+        line.textContent = shown[i];
+        list.appendChild(line);
+    }
+    event.preventDefault();
+});
+</script>
+</body>
+</html>

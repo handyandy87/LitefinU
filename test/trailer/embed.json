@@ -1,0 +1,22 @@
+{
+ "responseContext": {},
+ "playabilityStatus": {
+  "status": "UNPLAYABLE",
+  "reason": "Playback on other websites has been disabled by the video owner",
+  "playableInEmbed": false
+ },
+ "videoDetails": {
+  "videoId": "madeupid001",
+  "title": "Made Up Movie Trailer",
+  "lengthSeconds": "150",
+  "channelId": "UCmadeup",
+  "isOwnerViewing": false,
+  "isCrawlable": true,
+  "allowRatings": true,
+  "viewCount": "1000",
+  "author": "Made Up Studio",
+  "isPrivate": false,
+  "isUnpluggedCorpus": false,
+  "isLiveContent": false
+ }
+}

@@ -1,0 +1,40 @@
+diff --git a/src/player/core/JellyfinPlayer.js b/src/player/core/JellyfinPlayer.js
+index 55008f7..a192828 100644
+--- a/src/player/core/JellyfinPlayer.js
++++ b/src/player/core/JellyfinPlayer.js
+@@ -3090,3 +3090,25 @@ export class JellyfinPlayer extends EventEmitter {
+     getPlaybackSpeed() {
+-        return this._playbackSpeed || 1;
++        // The element's rate is what plays: the engine lowers one its media can't play at. A SyncPlay
++        // nudge isn't the speed the menu chose.
++        const rate = this._backend?._videoElement?.playbackRate;
++        if (rate > 0 && rate !== this._syncRate) {
++            return rate;
++        }
++        return this._playbackSpeed || 1;
++    }
++
++    /**
++     * Set the rate for a moment, as SyncPlay's SpeedToSync does, without changing the speed the
++     * menu shows. With no rate support (the app's pin is on) there is no such method, so SyncPlay
++     * falls back to seeking.
++     * @returns {((rate: number) => void) | undefined}
++     */
++    get setPlaybackRate() {
++        if (window.__wiiuOverrides?.ratePinned?.()) {
++            return undefined;
++        }
++        return (rate) => {
++            this._syncRate = rate === 1 ? null : rate;
++            this._backend?.setSpeed(rate);
++        };
+     }
+diff --git a/src/player/osd/PlaybackSpeedMenu.js b/src/player/osd/PlaybackSpeedMenu.js
+index bd11530..c046f05 100644
+--- a/src/player/osd/PlaybackSpeedMenu.js
++++ b/src/player/osd/PlaybackSpeedMenu.js
+@@ -20,3 +20,3 @@ export default class PlaybackSpeedMenu extends BaseMenu {
+         this.options = [
+-            0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4
++            0.5, 0.75, 1, 1.25, 1.5, 1.75, 2
+         ].map(speed => ({
