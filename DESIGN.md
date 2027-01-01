@@ -2,13 +2,11 @@
 
 The app is a Biscotti web view host. It starts the engine, loads Litefin's modern web app from
 `/vol/content/litefinu/` over `file://` (or the address in `start.txt`), and hands the page the
-GamePad. Litefin runs as it is, as a plain web browser: its platform check finds no Tizen or webOS,
-so it takes the `modern` layout, the `WebProfile` device profile, `HtmlVideoPlayer` with hls.js,
-and its Tizen key handler, which every non-webOS browser gets.
+GamePad. Litefin v2.13.0 selects the web platform, modern layout, WebProfile, HtmlVideoPlayer
+and WebAdapter. The GamePad patch adds the remote button codes to WebAdapter.
 
-This file covers the parts the app has no code for yet, and how the parts it has fit together:
-suspend, resume and exit, the page's `window.wiiu`, and the user agent. The rest has no code behind
-it.
+This file covers how the parts fit together: suspend, resume and exit, the page's `window.wiiu`, and
+the user agent.
 
 ## The app's name
 
@@ -97,11 +95,10 @@ each `onSuccess`, waits 3 s from the first reply and cancels. Each result goes i
 screen draws for everything else: cards the D-pad walks, de-duplicated by address, a tap filling in
 the address and connecting, "No servers found" after a scan that finds none. The override
 (`installNearby`) is that service: it defines `window.webOS.service.request`, answers `discover` from
-`window.wiiu.discovery`, and the screen does the rest. Nothing else in Litefin reads `window.webOS`
-(the platform check reads the user agent, and Litefin's own copy of the webOS script loads only on a
-webOS user agent), so the page stays the `web` platform. Without `has("discovery")` the override does
-nothing: no `window.webOS`, the refresh button stays hidden and the screen takes a typed address, a
-saved server or Quick Connect.
+`window.wiiu.discovery`, and the screen does the rest. The nearby patch accepts the Wii U discovery and
+wake bridges at the service checks. The user agent still selects the web platform. Without
+discovery the refresh button stays hidden and the screen takes a typed address, a saved server
+or Quick Connect.
 
 The screen scans when it opens. Each scan empties its list and refills it, so the override keeps
 what answered in the last 25 s and hands it back as the next scan starts, which keeps the list from
@@ -139,17 +136,15 @@ opened or one with a single history entry, and Litefin's router adds entries. Th
 foreground and ends the loop, and the app's exit hook stops the engine thread (Biscotti's shutdown
 writes storage out) before `Biscotti::App` calls `WHBProcShutdown()`. Nothing aborts.
 
-Litefin's exit paths all end in `tizenAdapter.exit()`, which on a plain browser only logs, and the
-server screen's Back has its own copy. `patches/exit.patch`, which `fetch.sh` applies to Litefin's
-source before the build, makes both flush storage and call `window.wiiu.exit()` when
-`window.wiiu.has("exit")`. The page's `WIIU_OVERRIDES.hideExit`, the overrides' switch for taking
+Exit requests go through `WebAdapter.exit()`. After the adapter flushes storage,
+`patches/exit.patch` calls `window.wiiu.exit()` when the bridge has it.
+The page's `WIIU_OVERRIDES.hideExit`, the overrides' switch for taking
 the exit paths out, is set to the opposite of that test before the overrides run, so the exit
 prompt stays in when the page has an exit and comes out when it hasn't (a build with
 `LITEFINU_BRIDGE=off`, or an engine without the call). The Server Unreachable dialog's Exit
 Application button and its footer are hidden either way, so the dialog has Try Again and Change
 Server and the HOME menu is how the app is left. B on Home is swallowed in both cases, since B
-never leaves the app. The patch is two small
-hunks. When the pin moves, `git apply --check` tells whether they still land.
+never leaves the app.
 
 ## The detail row and the Library flyout
 
@@ -272,19 +267,20 @@ needs nothing from the app.
 
 ## HLS playback
 
-Jellyfin sends the console's transcodes as HLS: one variant, video and audio muxed together, in
-fragmented MP4 segments (`EXT-X-MAP`, version 7) for the profile's first transcoding row and in
-MPEG-TS for its second, a VOD playlist that lists every segment from the start, no keys, and the
-access token in the query of every URL. Text subtitles stay out of the playlist: the profile
-offers them External ahead of the `Hls` row, so SubtitleManager fetches and draws them itself.
+The profile requests HLS with H.264 and AAC, with MPEG-TS first for native playback.
+Litefin also offers fragmented MP4. The profile puts External before Hls for text subtitles
+so SubtitleManager fetches and draws them separately.
 
 Litefin plays that through hls.js, which is JavaScript fetching playlists and segments and
 appending them to a MediaSource. The engine has an HLS player of its own, in C++, so
 `patches/native-hls.patch` hands it the master in `video.src` when `canPlayType` says yes to
 `application/vnd.apple.mpegurl` (the engine says "maybe" whenever the app gave it players) and
-`LITEFINU_NATIVE_HLS` isn't off. The engine's Router sends it to `FfmpegBackend` as a VOD, which
-seeks by segment time, so Litefin's resume seek at `canplay` and the OSD's seeks ask for the
-segment at that time, and Jellyfin starts its transcode there.
+`LITEFINU_NATIVE_HLS` is on. This includes direct HLS streams. Streams that require custom
+proxy headers go to hls.js so Litefin can attach the headers to each request.
+
+For native playback, the engine's Router sends the master to `FfmpegBackend`. It seeks VOD
+by segment time. The resume seek at `canplay` and the OSD's seeks ask for the segment at
+that time, and Jellyfin starts its transcode there.
 
 With native HLS on, the overrides put the TS row first, so Jellyfin sends TS. When it copies the
 video, its fMP4 fragments start at the source's keyframes rather than at the playlist's times, and
@@ -293,9 +289,10 @@ can be seconds away from its place in the playlist. hls.js places media by those
 engine's player goes by the playlist, and on those fragments it seeks to no pictures. TS segments
 from the same copy line up.
 
-- A native load that fails before it plays goes to hls.js on the same element, from the same
-  start position, and so does one that fails later, from where it got to. That item stays on
-  hls.js until the page loads again.
+- A native media error starts hls.js on the same element at the resume point or the current
+  position. Jellyfin item IDs that fail stay on hls.js for the page session. Litefin handles
+  the hls.js startup watchdog, retries and decoder recovery. Cancellation and the 30-second
+  native deadline end the load.
 - The stream carries the one audio track the server was asked for. Changing it restarts the
   stream at the current position with the new `AudioStreamIndex`, which Litefin already does for
   every transcode, and the patch keeps the player's own track switch from asking for a second

@@ -7,8 +7,8 @@ given, and the exact versions the app is built with are pinned, with checksums, 
 fetch.sh and deps/build.sh.
 
 FFmpeg
-This app uses libavformat, libavcodec, libswresample and libavutil from FFmpeg 9.0.2
-(https://ffmpeg.org, source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz). FFmpeg is licensed
+This app uses libavformat, libavcodec, libswresample and libavutil from FFmpeg 9.0.3
+(https://ffmpeg.org, source: https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz). FFmpeg is licensed
 under the GNU Lesser General Public License version 2.1 or later (licenses/LGPL-2.1.txt). It is
 built without --enable-gpl, --enable-version3 and --enable-nonfree, as a static library with only
 the AAC, MP3, AC-3 and E-AC-3 decoders, the mov, aac, mp3, ac3, eac3, mpegts and matroska demuxers, their
@@ -21,33 +21,37 @@ rebuild the library, or replace it with their own, and relink the app.
 
 Litefin
 LitefinU is a Wii U host app for the Litefin web client by its authors. The Wii U port is by HandyAndy87 on GitHub. The interface is Litefin, a
-Jellyfin client for TVs, https://github.com/MoazSalem/litefin, built from commit
-b281d8868f9230a7388d27d78118533fb51874a0 by fetch.sh. Its built web app ships in the app's content
+Jellyfin client for TVs, https://github.com/MoazSalem/litefin, release v2.13.0, built from commit
+7b02141e4a629c5e7492f7015251a87cb6cc51ea by fetch.sh. Its built web app ships in the app's content
 as separate files in litefinu/, as its build made them (its icon, splash, banner and tile images are replaced by LitefinU's own), with Litefin's LICENSE file next to them
 (litefinu/LICENSE). The engine loads them at run time. That LICENSE file is the Mozilla Public
 License 2.0 with Exhibit B, "Incompatible With Secondary Licenses", and Litefin's package.json names
 GPL-2.0, which doesn't match its LICENSE file. The app follows the LICENSE file. Its source is public
 at the address above.
-The app's patches to Litefin (litefinu/patches/*.patch) modify Litefin's files, so they stay under the
+The app's patches to Litefin (patches/*.patch) modify Litefin's files, so they stay under the
 Mozilla Public License 2.0, and their source is public in this repo. Because of Exhibit B, Litefin's
 files stay separate from the app's GPL-3.0 code and are not combined with it into one work.
-The web app carries these libraries, built in by Litefin's webpack build, each under its own
-license: hls.js 1.6.15 (Apache-2.0), libjass 0.11.0 (Apache-2.0, licenses/Apache-2.0.txt),
-assjs 0.1.8, libpgs 0.8.1, screenfull 6.0.2, whatwg-fetch 3.6.20, url-search-params-polyfill 8.2.5,
-css-vars-ponyfill 2.4.9 and core-js 3.47.0 (MIT), and @jellyfin/libass-wasm 4.2.4 (LGPL-2.1-or-later
-AND (FTL OR GPL-2.0-or-later) AND MIT AND MIT-Modern-Variant AND ISC AND NTP AND Zlib AND BSL-1.0, as
-its package says). The web app's js/ folder keeps the license comments its build kept.
+The modern web app includes hls.js 1.7.3 and libjass 0.11.0 (Apache-2.0),
+assjs 0.1.8, core-js 3.38.1, libpgs 0.8.1 and screenfull 6.0.2 (MIT). It also ships the worker and WebAssembly
+files from @jellyfin/libass-wasm 4.2.4 (LGPL-2.1-or-later AND (FTL OR GPL-2.0-or-later) AND MIT
+AND MIT-Modern-Variant AND ISC AND NTP AND Zlib AND BSL-1.0, as its package says). The package
+license files are in litefinu/licenses/, and libass-wasm-COPYRIGHT.txt there has the notices of the
+libraries inside that WebAssembly. The console uses libjass for ASS subtitles.
+Litefin's src/utils/Icons.js credits Google, Material Design Authors, Pictogrammers, Gerrit Halfmann,
+Praveen Juge, Remix Design, Siemens AG, Simple Icons Collaborators, TDesign and Pawel Kuna.
+Ultimate free icons by Streamline are under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 
 Other components
-OpenSSL 3.5.8, https://github.com/openssl/openssl. Apache License 2.0 (licenses/Apache-2.0.txt).
+OpenSSL 3.5.10, https://github.com/openssl/openssl. Apache License 2.0 (licenses/Apache-2.0.txt).
     This product includes software developed by the OpenSSL Project.
-curl 8.22.0, https://curl.se/. curl license (licenses/curl.txt).
-nghttp2 1.70.0, https://github.com/nghttp2/nghttp2. MIT (licenses/nghttp2.txt).
+curl 8.24.0, https://curl.se/. curl license (licenses/curl.txt).
+nghttp2 1.72.0, https://github.com/nghttp2/nghttp2. MIT (licenses/nghttp2.txt).
     A patch to it, deps/nghttp2/priority.patch, is part of the app's source.
 libpsl 0.23.3, https://github.com/rockdaboot/libpsl. MIT (licenses/libpsl.txt).
-Brotli 1.2.0, https://github.com/google/brotli. MIT (licenses/brotli.txt).
-woff2 1.0.2, https://github.com/google/woff2. MIT (licenses/woff2.txt).
-zlib, from devkitPro's ppc-zlib, https://zlib.net/. zlib license.
+Brotli 1.2.1, https://github.com/google/brotli. MIT (licenses/brotli.txt).
+woff2 1.0.3, https://github.com/google/woff2. MIT (licenses/woff2.txt).
+zlib, from devkitPro's ppc-zlib, https://zlib.net/. zlib license
+    (licenses/zlib.txt).
 WebKit, by way of webkitty (https://github.com/jacadcaps/webkitty), a WebKit fork. WebCore,
     WebKitLegacy, JavaScriptCore and WTF are under the LGPL 2 and 2.1 and a BSD-style license
     (licenses/LGPL-2.0.txt, licenses/LGPL-2.1.txt, licenses/WebKit-BSD.txt). The port files
@@ -63,12 +67,12 @@ HarfBuzz 12.3.2, https://github.com/harfbuzz/harfbuzz. "Old MIT" (licenses/harfb
 Fontconfig 2.17.1, https://www.freedesktop.org/wiki/Software/fontconfig/. MIT-style
     (licenses/fontconfig.txt).
 libxml2 2.14.6, https://gitlab.gnome.org/GNOME/libxml2. MIT (licenses/libxml2.txt).
-libpng 1.6.58, https://libpng.org/. PNG Reference Library License 2 (licenses/libpng.txt).
+libpng 1.6.59, https://libpng.org/. PNG Reference Library License 2 (licenses/libpng.txt).
 libjpeg-turbo 3.1.4.1, https://libjpeg-turbo.org/. IJG and BSD 3-clause
     (licenses/libjpeg-turbo.txt, licenses/libjpeg-ijg.txt). This software is based in part on
     the work of the Independent JPEG Group.
 libwebp 1.6.0, https://chromium.googlesource.com/webm/libwebp. BSD 3-clause (licenses/libwebp.txt).
-SQLite 3.53.4, https://sqlite.org/. Public domain. Its source carries a blessing in place of a
+SQLite 3.53.7, https://sqlite.org/. Public domain. Its source carries a blessing in place of a
     license, and no license text.
 dlmalloc 2.8.6 by Doug Lea, https://gee.cs.oswego.edu/pub/misc/. Public domain, released under
     CC0 as its header says.
@@ -86,7 +90,7 @@ ABPFilterParser, an Adblock Plus filter parser, Copyright (c) 2015 Brian R. Bond
 wut, https://github.com/devkitPro/wut, and devkitPro's devkitPPC toolchain, newlib and libgcc,
     https://devkitpro.org/. The runtime libraries are linked into every app. Their license
     texts ship with the toolchain and aren't in this source tree.
-Root certificates: the CA bundle the app ships is Mozilla's, as converted by curl at
-    https://curl.se/docs/caextract.html. The file carries no license text.
+Mozilla root certificates, cacert-2026-12-03.pem, converted by curl. MPL 2.0
+    (licenses/MPL-2.0.txt). https://curl.se/docs/caextract.html
 libwiiucompat, the small library the app links for what wut leaves out, is part of this source.
-Boot sound: the app plays a resampled, trimmed copy of a source track (branding/boot.wav).
+The boot sound is my own work. branding/boot.wav is a trimmed, resampled copy.

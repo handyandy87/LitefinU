@@ -1,6 +1,6 @@
 #!/bin/sh
 # Gets Litefin's source at the commit below into web/src and builds its modern web app there, into
-# web/src/dist/modern, which CMakeLists.txt packs into the app's content as it is. Needs git, and
+# web/src/dist/modern, which content.cmake packs into the app's content as it is. Needs git, and
 # Node 22 with npm. Nothing it gets or builds is tracked: web/ is in the ignore file.
 #
 #   sh fetch.sh
@@ -11,8 +11,8 @@
 set -eu
 
 repo=https://github.com/MoazSalem/litefin
-# Branch development, package version 1.9.20.
-commit=b281d8868f9230a7388d27d78118533fb51874a0
+# Branch release, package version 2.13.0.
+commit=7b02141e4a629c5e7492f7015251a87cb6cc51ea
 
 here=$(cd "$(dirname "$0")" && pwd)
 src="$here/web/src"

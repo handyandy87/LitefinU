@@ -1,0 +1,16 @@
+--- a/src/pages/DetailsPage.js
++++ b/src/pages/DetailsPage.js
+@@ -7319,9 +7319,9 @@
+             try {
+-                // Fetch all episodes belonging to this season
++                // Navigation only needs the basic episode fields. Leave the full season cache alone.
+                 const response = await api.getEpisodes(this._item.SeriesId, {
+-                    SeasonId: this._item.SeasonId
++                    SeasonId: this._item.SeasonId,
++                    Fields: 'Id,Name,IndexNumber,ParentIndexNumber',
++                    EnableImages: false
+                 });
+                 allEpisodes = response?.Items || [];
+-                // Cache for fast subsequent lookups
+-                state.set(cacheKey, allEpisodes);
+             } catch (err) {

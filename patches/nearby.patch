@@ -1,0 +1,50 @@
+--- a/src/api/ApiClient.js
++++ b/src/api/ApiClient.js
+@@ -4206,6 +4206,6 @@
+     // Must strictly verify webOS platform identity and PalmServiceBridge presence
+     if (
+-        platformInfo.isWebOS &&
+-        typeof window.PalmServiceBridge !== 'undefined' &&
++        (window.__wiiuOverrides?.wake ||
++            (platformInfo.isWebOS && typeof window.PalmServiceBridge !== 'undefined')) &&
+         typeof window.webOS !== 'undefined' &&
+         window.webOS.service
+@@ -4360,6 +4360,6 @@
+     // Validate that the app is actually running on webOS and has native service bridge access
+     if (
+-        platformInfo.isWebOS &&
+-        typeof window.PalmServiceBridge !== 'undefined' &&
++        (window.__wiiuOverrides?.nearby ||
++            (platformInfo.isWebOS && typeof window.PalmServiceBridge !== 'undefined')) &&
+         typeof window.webOS !== 'undefined' &&
+         window.webOS.service
+@@ -4473,6 +4473,6 @@
+     // Check for webOS platform identity and PalmServiceBridge before dispatching Luna discovery
+     if (
+-        platformInfo.isWebOS &&
+-        typeof window.PalmServiceBridge !== 'undefined' &&
++        (window.__wiiuOverrides?.nearby ||
++            (platformInfo.isWebOS && typeof window.PalmServiceBridge !== 'undefined')) &&
+         typeof window.webOS !== 'undefined' &&
+         window.webOS.service
+--- a/src/webos/WebOSAdapter.js
++++ b/src/webos/WebOSAdapter.js
+@@ -12,4 +12,4 @@
+
+-import 'webostvjs';
++// LitefinU provides window.webOS.service for discovery and wake.
+ import { eventBus } from '../core/EventBus.js';
+ import { storage } from '../utils/StorageService.js';
+--- a/webpack.config.cjs
++++ b/webpack.config.cjs
+@@ -292,10 +292,3 @@
+          */
+-        /*
+-         * WebOS SDK: required for window.webOS and window.webOS.service to exist.
+-         * Without this script the Luna service check in ApiClient.js
+-         * will silently fall through to the HTTP scan on WebOS.
+-         * The file is a no-op on non-WebOS platforms so safe to include in all builds.
+-         */
+-        { from: 'node_modules/webostvjs/webOSTV.js', to: 'js/webOSTV.js' },
+         // Copy early boot diagnostic console logger for all builds
+         { from: 'src/logger.js', to: 'js/logger.js' },

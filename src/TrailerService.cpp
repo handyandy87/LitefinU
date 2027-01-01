@@ -1,29 +1,21 @@
 #include "TrailerService.h"
 
 #include "CurlFetcher.h"
+#include "EngineSupport.h"
 #include "Json.h"
 #include "Thread.h"
 
 #include <chrono>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
+#include <coreinit/debug.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
-#ifdef __WIIU__
-#include <coreinit/debug.h>
-#endif
+#include <utility>
 
 namespace {
 
 void logLine(const std::string& line)
 {
-#ifdef __WIIU__
     OSReport("%s\n", line.c_str());
-#else
-    fprintf(stderr, "%s\n", line.c_str());
-#endif
 }
 
 int64_t steadySeconds()
@@ -80,14 +72,12 @@ private:
 
 static bool abortOn()
 {
-    const char* value = getenv("LITEFINU_TRAILER_ABORT");
-    return !value || (strcmp(value, "0") && strcmp(value, "off"));
+    return Present::flag("LITEFINU_TRAILER_ABORT", true);
 }
 
 bool trailersOn()
 {
-    const char* value = getenv("LITEFINU_TRAILERS");
-    return !value || (strcmp(value, "0") && strcmp(value, "off"));
+    return Present::flag("LITEFINU_TRAILERS", true);
 }
 
 TrailerService::TrailerService(std::string folder, std::string caFile, std::string userAgent)
@@ -97,17 +87,21 @@ TrailerService::TrailerService(std::string folder, std::string caFile, std::stri
     , m_thread(std::make_unique<Media::Thread>())
 {
     mkdir(m_folder.c_str(), 0777);
+    Trailer::removeLeftovers(m_folder);
     m_started = m_thread->start(256 * 1024, [this] { run(); }, Media::placed("PROBE"), "Trailer resolve");
+}
+
+void TrailerService::stop()
+{
+    std::lock_guard<std::mutex> locker(m_lock);
+    m_stop = true;
+    m_abort = true;
+    m_wake.notify_all();
 }
 
 TrailerService::~TrailerService()
 {
-    {
-        std::lock_guard<std::mutex> locker(m_lock);
-        m_stop = true;
-        m_abort = true;
-        m_wake.notify_all();
-    }
+    stop();
     m_thread->join();
     for (auto& path : m_written)
         unlink(path.c_str());

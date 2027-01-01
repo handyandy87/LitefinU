@@ -1,0 +1,26 @@
+--- a/src/web/WebAdapter.js
++++ b/src/web/WebAdapter.js
+@@ -352,3 +352,23 @@
+             switch (keyCode) {
++                case 457:
++                    eventBus.emit('key:info', e);
++                    break;
++                case 10252:
++                    eventBus.emit('key:playPause', e);
++                    break;
++                case 412:
++                case 417:
++                    eventBus.emit(keyCode === 412 ? 'key:rewind' : 'key:fastForward', e);
++                    break;
++                case 403:
++                case 404:
++                case 405:
++                case 406:
++                    eventBus.emit(['key:red', 'key:green', 'key:yellow', 'key:blue'][keyCode - 403], e);
++                    break;
++                case 427:
++                case 428:
++                    eventBus.emit(keyCode === 427 ? 'key:channelUp' : 'key:channelDown', e);
++                    break;
+                 // Space bar play/pause toggle when player view is active
+                 case WEB_KEYS.SPACE:

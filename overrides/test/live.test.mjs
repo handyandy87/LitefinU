@@ -7,8 +7,7 @@
 //   PLAYWRIGHT_DIR=<dir with node_modules/playwright-core> node live.test.mjs [dist dir]
 import { onPageError, reportAllowedErrors } from './page-errors.mjs';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
-import net from 'node:net';
+import { startPageServer } from './page-server.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start as startMock, requests, clearRequests, CHANNEL_IDS, INTRO } from './mock-jellyfin.mjs';
@@ -52,29 +51,9 @@ async function shot(page, name, osd) {
 }
 const note = (text) => process.env.LIVE_DEBUG && console.log('  ' + text);
 
-const freePort = () =>
-    new Promise((resolve) => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => {
-            const port = s.address().port;
-            s.close(() => resolve(port));
-        });
-    });
-
 const mock = await startMock(0);
 const mockUrl = 'http://127.0.0.1:' + mock.address().port;
-const pagePort = await freePort();
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(pagePort), '--host', '127.0.0.1'], { stdio: 'ignore' });
-const pageUrl = 'http://127.0.0.1:' + pagePort + '/';
-for (let i = 0; i < 50; i++) {
-    try {
-        const res = await fetch(pageUrl);
-        await res.arrayBuffer();
-        if (res.ok) {
-            break;
-        }
-    } catch (e) {}
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url: pageUrl } = await startPageServer(dist);
 
 const browser = await webkit.launch();
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -195,7 +174,7 @@ try {
     // is Infinity, so the overrides hide the seekbar row, show a LIVE badge in the right controls, and
     // clamp every seek to the seekable window (2 s short of its end, never before its start).
     const state = () => probe(page, () => {
-        const p = window.router.getCurrentPage()._player;
+        const p = window.router.getCurrentPage()._realInstance._player;
         const v = document.querySelector('video');
         const b = document.querySelector('.wiiu-live-badge');
         const row = document.querySelector('.osd-slider-row');
@@ -211,7 +190,7 @@ try {
         };
     });
     const seekTicks = async (sec) => {
-        await probe(page, (x) => window.router.getCurrentPage()._player.seek(x * 10000000), sec);
+        await probe(page, (x) => window.router.getCurrentPage()._realInstance._player.seek(x * 10000000), sec);
         await sleep(page, 1300);
     };
     await press(page, 'Enter');
@@ -246,7 +225,7 @@ try {
     await shot(page, 'live-osd-behind', true);
     // Skip forward from behind: 5 + 10 is still behind, so push the position near the edge and skip past it.
     await seekTicks(25);
-    await probe(page, () => window.router.getCurrentPage()._player.seekRelative(10000));
+    await probe(page, () => window.router.getCurrentPage()._realInstance._player.seekRelative(10000));
     await sleep(page, 1300);
     pos = await state();
     check('live controls: skip forward past the edge lands at the edge', pos.t >= 28 && pos.t <= pos.edge && pos.dim === false, JSON.stringify(pos));
@@ -267,7 +246,7 @@ try {
     await sleep(page, 1300);
     pos = await state();
     check('live controls: pressing the badge goes back to live', pos.t >= 28 && pos.t <= pos.edge && pos.dim === false, JSON.stringify(pos));
-    await probe(page, () => window.router.getCurrentPage()._player.seek(5 * 10000000));
+    await probe(page, () => window.router.getCurrentPage()._realInstance._player.seek(5 * 10000000));
     await sleep(page, 500);
     f = await fake();
     check('live controls: the stream was not reloaded by a seek', f.loads.length === 1, f.loads.length);
@@ -284,7 +263,7 @@ try {
     check('live hls.js: it fetched the live variant', fetched.length > 0, fetched.length);
     const readHls = () =>
         probe(second, () => {
-            const page = window.router.getCurrentPage();
+            const page = window.router.getCurrentPage()._realInstance;
             const hls = page && page._player && page._player._backend && page._player._backend._hlsPlayer;
             const level = hls && hls.levels && hls.levels[0];
             return hls ? { live: !!(level && level.details && level.details.live), start: hls.config.startPosition } : null;

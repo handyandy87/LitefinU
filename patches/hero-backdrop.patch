@@ -1,0 +1,22 @@
+--- a/src/ui/HeroCarousel.js
++++ b/src/ui/HeroCarousel.js
+@@ -304,11 +304,14 @@
+                 : item.ParentBackdropItemId || item.Id;
+ 
+         // Compile optimized backdrop URL with tag query for HTTP cache validation
+-        const backdropUrl = api.getImageUrl(backdropItemId, 'Backdrop', {
+-            maxWidth: params.maxWidth,
+-            quality: params.quality,
+-            tag: backdropTag
+-        });
++        // A title with no backdrop gets no image, since the server has none to send
++        const backdropUrl = backdropTag
++            ? api.getImageUrl(backdropItemId, 'Backdrop', {
++                  maxWidth: params.maxWidth,
++                  quality: params.quality,
++                  tag: backdropTag
++              })
++            : '';
+ 
+         // Get Logo URL (prefer Logo, then ParentLogo)
+         const logoTag = item.ImageTags?.Logo || item.ParentLogoImageTag;

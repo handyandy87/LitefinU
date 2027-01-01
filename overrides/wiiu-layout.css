@@ -214,8 +214,8 @@ html.wiiu[data-layout-login="modern"] .server-section .section-title {
     font-size: 2.2rem;
 }
 
-html.wiiu[data-layout-login="modern"] .server-section .section-title::after {
-    margin-top: 6px;
+html.wiiu[data-layout-login="modern"] .server-section .section-subtitle {
+    margin: 6px 0 0;
     font-size: 1.1rem;
 }
 
@@ -245,6 +245,18 @@ html.wiiu[data-layout-login="modern"] .server-section .discovered-servers {
 
 html.wiiu[data-layout-login="modern"] .server-section .discovered-header {
     margin-bottom: 8px;
+}
+
+/* One card per row, and the whole screen is the scroll box. Litefin puts two cards in a row, which
+   cuts the addresses short, and scrolls the list in a box of its own. */
+html.wiiu[data-layout-login="modern"] .server-section .server-list {
+    max-height: none;
+    overflow: visible;
+}
+
+html.wiiu[data-layout-login="modern"] .server-section .server-item {
+    width: 100%;
+    max-width: 460px;
 }
 
 /* A hero title takes two lines at most. */
@@ -375,7 +387,23 @@ html.wiiu.wiiu-wake-can .server-input-container .wiiu-wake-btn {
 }
 
 html.wiiu.wiiu-wake-can .discovered-header .wiiu-wake-btn {
-    margin: 0 12px 0 auto;
+    display: block;
+    width: auto;
+    max-width: 370px;
+    margin: 0 0 0 auto;
+    padding: 0 10px;
+    border-radius: 14px;
+    font-size: 17px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+html.wiiu.wiiu-wake-can .discovered-header-actions {
+    min-width: 0;
+}
+
+html.wiiu.wiiu-wake-can .discovered-header h3 {
+    flex-shrink: 0;
 }
 
 html.wiiu .wiiu-wake-status {
@@ -414,8 +442,8 @@ html.wiiu .alpha-btn {
 
 /* A card's title takes two lines with an ellipsis. The scrolling title the app starts on the
    focused card cuts the first letters off, so the title stays put. */
-html.wiiu .media-card .card-title,
-html.wiiu .media-card.focused .card-title.marquee-active {
+html.wiiu .media-card:not(.list-skeleton) .card-title,
+html.wiiu .media-card.focused:not(.list-skeleton) .card-title.marquee-active {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -431,6 +459,11 @@ html.wiiu .media-card.focused .card-title.marquee-active span {
     display: inline;
     white-space: normal;
     animation: none;
+}
+
+/* Litefin's row break for upright phones. Its rule is in a sheet the TV build leaves out. */
+html.wiiu .details-actions .mobile-action-break {
+    display: none;
 }
 
 html.wiiu .library-grid .card-info {
@@ -458,9 +491,7 @@ html.wiiu .about-credits {
     white-space: pre-line;
 }
 
-/* The Library flyout. Litefin hides every sidebar label until the sidebar is hovered, which a D-pad
-   never does, so each row's name is shown here. Rows are 66px, the label is white on the dark
-   flyout or on the accent darkened by a fifth, and the flyout never runs wider than its names. */
+/* The Library flyout keeps its labels visible on the D-pad. Each row is 66px tall. */
 html.wiiu #sidebar-container #sidebar-sub-libraries {
     width: 300px !important;
     min-width: 0 !important;
@@ -1237,9 +1268,10 @@ html.wiiu .media-card:focus .card-info * {
     color: var(--wiiu-focus-ink) !important;
 }
 
-/* pressed.js puts .pressed on whatever a finger is down on, then .press-out on the way back. */
-html.wiiu .pressed { transform: scale(0.97) !important; opacity: 0.7 !important; transition: transform 60ms ease-out, opacity 60ms ease-out !important; }
-html.wiiu .press-out { transition: transform 120ms ease-out, opacity 120ms ease-out !important; }
+/* pressed.js puts .pressed on whatever a finger is down on, then .press-out on the way back. The id
+   in :not() outranks low VRAM mode, which turns transitions off. */
+html.wiiu .pressed:not(#wiiu) { transform: scale(0.97) !important; opacity: 0.7 !important; transition: transform 60ms ease-out, opacity 60ms ease-out !important; }
+html.wiiu .press-out:not(#wiiu) { transition: transform 120ms ease-out, opacity 120ms ease-out !important; }
 
 /* Up while refused settings writes wait for their next retry, inside the 5% safe area. */
 html.wiiu #wiiu-unsaved {
@@ -1373,7 +1405,11 @@ html.wiiu .wiiu-share-spin {
     border: 4px solid var(--jf-text-tertiary, #666);
     border-top-color: var(--jf-accent, #00a4dc);
     border-radius: 50%;
-    animation: wiiu-share-spin 1s linear infinite;
+}
+
+/* The id in :not() outranks low VRAM mode, which turns animations off. */
+html.wiiu .wiiu-share-spin:not(#wiiu) {
+    animation: wiiu-share-spin 1s linear infinite !important;
 }
 
 @keyframes wiiu-share-spin {
@@ -1395,4 +1431,40 @@ html.wiiu #wiiu-share-note {
     color: var(--jf-text-primary, #fff);
     font-size: 22px;
     pointer-events: none;
+}
+
+/* Connect and Proxy Headers share a row, with Wake across the form under them. */
+html.wiiu[data-layout-login="modern"] .modern-server-buttons-row {
+    gap: 8px;
+}
+
+html.wiiu[data-layout-login="modern"] .modern-server-buttons-row .btn {
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 18px;
+}
+
+html.wiiu.wiiu-wake-can .modern-server-buttons-row {
+    flex-wrap: wrap;
+}
+
+/* Block, so a long server address ends in an ellipsis. */
+html.wiiu.wiiu-wake-can .modern-server-buttons-row .wiiu-wake-btn {
+    display: block;
+    order: 1;
+    flex: 0 0 100%;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+html.wiiu .about-action-card,
+html.wiiu .server-proxy-headers-btn {
+    min-height: 66px;
+}
+
+html.wiiu .about-card-desc,
+html.wiiu .settings-sidebar-subtitle,
+html.wiiu .settings-menu-btn .menu-desc {
+    font-size: max(16.5px, 1rem);
 }

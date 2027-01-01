@@ -1,25 +1,14 @@
-diff --git a/src/player/core/JellyfinPlayer.js b/src/player/core/JellyfinPlayer.js
-index 55008f7..a192828 100644
 --- a/src/player/core/JellyfinPlayer.js
 +++ b/src/player/core/JellyfinPlayer.js
-@@ -3090,3 +3090,25 @@ export class JellyfinPlayer extends EventEmitter {
+@@ -4041,5 +4041,17 @@
+      */
      getPlaybackSpeed() {
 -        return this._playbackSpeed || 1;
-+        // The element's rate is what plays: the engine lowers one its media can't play at. A SyncPlay
-+        // nudge isn't the speed the menu chose.
++        // The engine can lower the rate. Ignore temporary SyncPlay nudges.
 +        const rate = this._backend?._videoElement?.playbackRate;
-+        if (rate > 0 && rate !== this._syncRate) {
-+            return rate;
-+        }
-+        return this._playbackSpeed || 1;
++        return rate > 0 && rate !== this._syncRate ? rate : this._playbackSpeed || 1;
 +    }
 +
-+    /**
-+     * Set the rate for a moment, as SyncPlay's SpeedToSync does, without changing the speed the
-+     * menu shows. With no rate support (the app's pin is on) there is no such method, so SyncPlay
-+     * falls back to seeking.
-+     * @returns {((rate: number) => void) | undefined}
-+     */
 +    get setPlaybackRate() {
 +        if (window.__wiiuOverrides?.ratePinned?.()) {
 +            return undefined;
@@ -29,12 +18,28 @@ index 55008f7..a192828 100644
 +            this._backend?.setSpeed(rate);
 +        };
      }
-diff --git a/src/player/osd/PlaybackSpeedMenu.js b/src/player/osd/PlaybackSpeedMenu.js
-index bd11530..c046f05 100644
+
 --- a/src/player/osd/PlaybackSpeedMenu.js
 +++ b/src/player/osd/PlaybackSpeedMenu.js
-@@ -20,3 +20,3 @@ export default class PlaybackSpeedMenu extends BaseMenu {
-         this.options = [
--            0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4
-+            0.5, 0.75, 1, 1.25, 1.5, 1.75, 2
-         ].map(speed => ({
+@@ -28,20 +28,5 @@
+         this.title = i18n.t('PlaybackRate');
+
+-        /*
+-         * ====================================================================
+-         * Comprehensive Playback Rate Spectrum
+-         * ====================================================================
+-         * Covers all player backend capabilities across platforms:
+-         * - 0.25x (ultra-slow)
+-         * - 0.5x, 0.75x
+-         * - 1.0x (standard / normal rate)
+-         * - 1.25x, 1.5x, 1.75x, 2.0x (smooth audio acceleration)
+-         * - 2.5x, 3.0x, 3.5x, 4.0x (high-speed scrubbing)
+-         * - 8.0x (hardware trickplay fast-forward)
+-         * ====================================================================
+-         */
+-        this.availableSpeeds = [
+-            0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 8
+-        ];
++        this.availableSpeeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+         // Initialize options annotated with initial support flags

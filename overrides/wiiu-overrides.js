@@ -2,10 +2,10 @@
  * Wii U overrides for the Litefin web app.
  *
  * A classic script. The host loads it first in the page's head, before any of the app's own
- * scripts, and the app's files stay as they are. It does eleven things: seeds the app's saved
+ * scripts, and the app's files stay as they are. Among other things it seeds the app's saved
  * settings, keeps the platform detection on "web", maps the Wii U's keys to the key codes the
  * app listens for, rewrites the device profile the app sends to Jellyfin, hides the parts
- * the first build doesn't have, rewrites the TV-platform wording in the app's text, keeps
+ * that don't work here, rewrites the TV-platform wording in the app's text, keeps
  * the library's tab row in view, feeds the server screen's list from window.wiiu.discovery when
  * the engine gives the page one, wakes a sleeping server with window.wiiu.wake, picks the
  * player for HLS streams, and shares a title to Miiverse with window.wiiu.community.
@@ -143,21 +143,33 @@
     'use strict';
 
     var cfg = window.WIIU_OVERRIDES || {};
+
+    // window.wiiu when the engine says it has name, else null.
+    function bridgeWith(name) {
+        var w = window.wiiu;
+        try {
+            return w && w.has && w.has(name) ? w : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // window.wiiu's object of that name when the engine has it and it has every method listed, else null.
+    function bridgePart(name, methods) {
+        var w = bridgeWith(name);
+        try {
+            var part = w && w[name];
+            return part && methods.every(function (m) { return typeof part[m] === 'function'; }) ? part : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
     var maxBitrate = cfg.maxBitrate || 8000000;
     var directPlayTs = cfg.directPlayTs !== false;
     // Matroska plays directly when the engine's FFmpeg set has its demuxer
     // (window.wiiu.capabilities.matroska). Without it the server remuxes .mkv files as before.
-    var directPlayMkv = (function () {
-        if (cfg.directPlayMkv !== undefined) {
-            return cfg.directPlayMkv === true;
-        }
-        var w = window.wiiu;
-        try {
-            return !!(w && w.has && w.has('matroska'));
-        } catch (e) {
-            return false;
-        }
-    })();
+    var directPlayMkv = cfg.directPlayMkv !== undefined ? cfg.directPlayMkv === true : !!bridgeWith('matroska');
     // EXIT: a page with no way to leave the app has every way to ask for it taken out. The host
     // sets hideExit to false when the page has window.wiiu.exit, and then the buttons work as the
     // app wrote them. B on Home never reaches the app's exit prompt.
@@ -170,33 +182,13 @@
     var warn = console.warn.bind(console);
     // The engine's UDP discovery, when the app gave this page one (the host's call, with
     // window.wiiu.has("discovery")). Without it the server screen is as it was.
-    var discovery = (function () {
-        var w = window.wiiu;
-        try {
-            return w && w.has && w.has('discovery') && w.discovery && typeof w.discovery.start === 'function' ? w.discovery : null;
-        } catch (e) {
-            return null;
-        }
-    })();
+    var discovery = bridgePart('discovery', ['start']);
     // The app's trailer resolver (window.wiiu.has("trailer")). Without it the trailer button stays hidden.
-    var trailers = (function () {
-        var w = window.wiiu;
-        try {
-            return w && w.has && w.has('trailer') && w.trailer && typeof w.trailer.resolve === 'function' ? w.trailer : null;
-        } catch (e) {
-            return null;
-        }
-    })();
+    var trailers = bridgePart('trailer', ['resolve']);
     // The engine's Wake-on-LAN send (window.wiiu.has("wake")). Without it Litefin's own wake
     // settings and the X/Y action stay hidden, since nothing would answer their call.
-    var wakeOn = (function () {
-        var w = window.wiiu;
-        try {
-            return !!(w && w.has && w.has('wake') && w.wake && typeof w.wake.send === 'function' && typeof w.wake.network === 'function');
-        } catch (e) {
-            return false;
-        }
-    })();
+    var wakeBridge = bridgePart('wake', ['send', 'network']);
+    var wakeOn = !!wakeBridge;
     var state = (window.__wiiuOverrides = { log: [], profiles: 0, keys: 0, locales: 0, applied: [] });
 
     // The two diagnostic histories keep their newest 200 lines.
@@ -237,21 +229,31 @@
 
     /*
      * Saved settings the app reads from localStorage when its StorageService loads
-     * (utils/StorageService.js:77, every key copied into memory at import) and PlayerSettings
-     * reads as 'player:' + key (utils/PlayerSettings.js:717, 735). Per-user settings are off by
+     * (utils/StorageService.js, copied into memory at startup) and PlayerSettings
+     * reads as 'player:' + key (utils/PlayerSettings.js). Per-user settings are off by
      * default (the 'litefin:settings_per_user' key), so these are the live values.
      * forced always wins. defaults only fill a key the viewer hasn't set.
      */
     var FORCED = {
-        // JellyfinPlayer.js:630, 661: html5 always picks HtmlVideoPlayer.
+        // Keep the host's 1280 by 720 canvas at full size.
+        'pref:displayScale': '1',
+        // Rebuild pages on Back and keep full-size slide canvases out of memory.
+        'litefin:lowVramMode': 'true',
+        'pref:disableKeepAlive': 'true',
+        'pref:compositorKeepAwake': 'false',
+        'pref:libraryLoadAllPosters': 'false',
+        'pref:libraryPosterPrefetch': 'false',
+        'pref:cssPruning': 'true',
+        'player:playQueueEpisodeLimit': '10',
+        // JellyfinPlayer.js: html5 always picks HtmlVideoPlayer.
         'player:playerBackend': 'html5',
-        // ApiClient.js:3130, 3216: no localhost service for discovery or trailers.
+        // ApiClient.js: no localhost service for discovery or trailers.
         'player:enableBackgroundService': 'false',
-        // VersionChecker.js:92: a GitHub release of a TV app is of no use here.
+        // VersionChecker.js: a GitHub release of a TV app is of no use here.
         'pref:checkForUpdates': 'false',
-        // LibraryPage.js:751: off, so a library opens on its first tab or button with the page at the top, not on the first card.
+        // Open a library at the top with focus on its first tab or button.
         'pref:focusFirstItemLibrary': 'false',
-        // PlayerSettings.js:206: libjass draws ASS and SSA, the engine has no WebAssembly.
+        // PlayerSettings.js: libjass draws ASS and SSA, the engine has no WebAssembly.
         'player:assRenderer': 'libjass',
         // The decoder takes 8-bit 4:2:0 H.264 only, so every other codec and HDR range transcodes.
         'player:enableHEVC': 'disable',
@@ -262,33 +264,41 @@
         'player:enableDts': 'disable',
         'player:enableTrueHd': 'disable',
         'player:enableMp2': 'disable',
-        // BaseProfile.js:63: bitmap subtitles are burned in by the server.
+        // BaseProfile.js: bitmap subtitles are burned in by the server.
         'player:pgsPlaybackMode': 'burn'
     };
-    // DetailsPage.js:6381: internal_iframe opens TrailerPlayer.showLegacy, which drives window.YT.Player,
-    // the stand-in TRAILER puts there.
     if (!wakeOn) {
-        // ApiClient.js:3090: the app's wake call goes to a service that isn't there.
+        // ApiClient.js: the app's wake call goes to a service that isn't there.
         ['enableWolOnServerScan', 'enableWolOnStartup', 'enableWolOnTimeout', 'enableWolExtendedWait'].forEach(function (k) {
             FORCED['pref:' + k] = 'false';
         });
     }
+    // DetailsPage.js: internal_iframe opens TrailerPlayer.showLegacy, which drives window.YT.Player,
+    // the stand-in TRAILER puts there.
     if (trailers) {
         FORCED['player:trailerPlaybackMode'] = 'internal_iframe';
     }
 
     function defaults() {
         return {
-            // PlayerSettings.js:134, read by WebProfile.js:211 and 274 as MaxStreamingBitrate.
+            // PlayerSettings.js, read by WebProfile.js as MaxStreamingBitrate.
             'player:maxBitrateInternet': String(maxBitrate),
-            // HtmlVideoPlayer.js:373: hls.js buffers 30 s ahead, so 8 Mbps stays near 30 MB.
+            // HtmlVideoPlayer.js: hls.js buffers 30 s ahead, so 8 Mbps stays near 30 MB.
             'player:html5MaxBufferLength': '30',
             'player:html5MaxMaxBufferLength': '60',
-            // RemoteButtonManager.js:68: the actions the key shim's red and green keys run.
+            // RemoteButtonManager.js: the actions the key shim's red and green keys run.
             'pref:remoteRedAction': 'home',
             'pref:remoteGreenAction': 'playerSettings'
         };
     }
+
+    // Keep saved values in the same range as the player menus.
+    var LIMITS = {
+        'player:timeSource': ['os'],
+        'player:maxResolution': ['3840x2160', '7680x4320'],
+        'player:allowedAudioChannels': ['8'],
+        'player:transcodeMaxAudioChannels': ['6', '8']
+    };
 
     function seedSettings() {
         var forced = {};
@@ -297,14 +307,17 @@
             forced[k] = FORCED[k];
         }
         if (hideExit) {
-            // App.js:600 shows a dialog whose Yes calls the dead exit.
+            // App.js shows a dialog whose Yes calls the dead exit.
             forced['pref:confirmExit'] = 'false';
         }
+        Object.keys(LIMITS).forEach(function (key) {
+            if (LIMITS[key].indexOf(localStorage.getItem(key)) >= 0) localStorage.removeItem(key);
+        });
         var soft = defaults();
         for (k in forced) {
             localStorage.setItem(k, forced[k]);
         }
-        // StorageService.js:169 reads a user's own settings object when settings are per user, so
+        // StorageService.js reads a user's own settings object when settings are per user, so
         // each saved one gets the forced values too. Its other preferences stay.
         for (var i = 0; i < localStorage.length; i++) {
             var key = localStorage.key(i);
@@ -312,6 +325,12 @@
             try {
                 var user = JSON.parse(localStorage.getItem(key) || '{}');
                 var changed = false;
+                Object.keys(LIMITS).forEach(function (name) {
+                    if (LIMITS[name].indexOf(String(user[name])) >= 0) {
+                        delete user[name];
+                        changed = true;
+                    }
+                });
                 for (k in forced) {
                     if (user[k] !== forced[k]) {
                         user[k] = forced[k];
@@ -338,17 +357,11 @@
         }
     }
 
-    /*
-     * Keeps utils/PlatformInfo.js on 'web' with layout tier 'modern'. It matches the user agent
-     * for Tizen and webOS (lines 75, 109) and reads a Chrome version out of it (line 51), where
-     * anything under 57 picks a legacy layout (line 142). A user agent that would trip one of
-     * those is replaced with a plain one. window.tizen and window.webapis.avplay (line 102) are
-     * checked and logged, not changed, since nothing on this engine defines them.
-     */
+    // Keep PlatformInfo on the web platform and the modern layout.
     function forceWebPlatform() {
         var ua = navigator.userAgent || '';
-        var chrome = /Chrome\/(\d+)/.exec(ua);
-        var trips = /Tizen|Web[O0]S|NetCast|LG[ -]?Browser/i.test(ua) || (chrome && parseInt(chrome[1], 10) < 57);
+        var chrome = /Chrome\/(\d+)/.exec(ua) || /like Gecko\)\s+(\d+)\.\d+\.\d+\.\d+/.exec(ua);
+        var trips = /Android|Electron|Tizen|Web[O0]?S|NetCast|LG[ -]?Browser/i.test(ua) || (chrome && parseInt(chrome[1], 10) < 57);
         if (trips) {
             var plain = 'Mozilla/5.0 (Nintendo WiiU) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
             Object.defineProperty(navigator, 'userAgent', { configurable: true, get: function () { return plain; } });
@@ -359,23 +372,14 @@
         }
     }
 
-    /*
-     * The key shim. tizen/TizenAdapter.js:198 handles 'keydown' on document and switches on
-     * e.keyCode (line 200); PlayerPage.js:942 and OSDController.js:1997 listen on document in the
-     * capture phase too, and keyup matters for seeking. A capture listener on window runs before
-     * all of them and gives the event the code the app expects, so nothing is re-dispatched.
-     * Arrows (37-40), Enter (13), Escape (27) and Backspace (8) already match and pass through.
-     * The engine's media keys carry 415, 412 and 417 (Biscotti.h, Key); 412 and 417 are the app's
-     * rewind and fast forward, but 415 is the app's play, so play/pause is moved to 10252. The
-     * host sends ZL, ZR, X and Y with Litefin's codes already, and the right stick's page keys
-     * scroll lists, so PageUp and PageDown are left as they come.
-     */
+    // WebAdapter reads keyCode on document. Map the engine's keys first on window.
+    // gamepad.patch also handles the host's numeric media, color, channel and Info keys.
     var KEY_TO_CODE = {
-        MediaPlayPause: 10252, // TIZEN_KEYS.PLAY_PAUSE, TizenAdapter.js:35: + on the GamePad
-        MediaRewind: 412, // TIZEN_KEYS.REWIND: L
-        MediaFastForward: 417, // TIZEN_KEYS.FAST_FORWARD: R
-        BrowserHome: 403, // TIZEN_KEYS.RED, TizenAdapter.js:42
-        BrowserSearch: 404 // TIZEN_KEYS.GREEN
+        MediaPlayPause: 179,
+        MediaRewind: 227,
+        MediaFastForward: 228,
+        BrowserHome: 403,
+        BrowserSearch: 404
     };
 
     function mapKey(e) {
@@ -398,11 +402,8 @@
     }
 
     /*
-     * The device profile. api/DeviceProfile.js:21 picks WebProfile on the web platform, whose
-     * buildJellyfinProfile (WebProfile.js:209, 681) fills DirectPlayProfiles (335-377),
-     * TranscodingProfiles (475), a hardcoded H.264 level 51 (539) and CodecProfiles (586) from
-     * browser probes. The app sends it as the 'DeviceProfile' member of a JSON body: PlaybackInfo
-     * (ApiClient.js:2064) and the capabilities posts (AuthManager.js:384, 626, 738, 849, 1188).
+     * WebProfile builds the device profile from browser probes. The app sends it in
+     * PlaybackInfo and capabilities requests.
      * patchProfile reshapes the profile the app built, so its playback modes (direct play only,
      * transcode only, remux) keep their meaning: an empty direct play list stays empty.
      *
@@ -498,7 +499,7 @@
         ];
     }
 
-    // The app's own subtitle list (BaseProfile.js:18) with embedded delivery taken out, so the
+    // The app's own subtitle list (BaseProfile.js) with embedded delivery taken out, so the
     // engine's native text tracks never carry subtitles, and bitmap formats always burned in.
     function patchSubtitles(orig) {
         var bitmap = { pgs: 1, pgssub: 1, dvdsub: 1, dvbsub: 1 };
@@ -512,7 +513,7 @@
     }
 
     function patchProfile(p) {
-        // The forced play modes send 120 Mbps (WebProfile.js:270-275); the app's own bitrate
+        // The forced play modes send 120 Mbps (WebProfile.js); the app's own bitrate
         // setting is the ceiling.
         var bitrate = p.MaxStreamingBitrate || maxBitrate;
         var chosen = 0;
@@ -551,8 +552,8 @@
     }
 
     /*
-     * The authorization header (ApiClient.js:407) names the device; this puts "Wii U" in
-     * Jellyfin's device list in place of the browser name from tizen/TizenAdapter.js:462.
+     * The authorization header (ApiClient.js) names the device; this puts "Wii U" in
+     * Jellyfin's device list in place of the browser name from web/WebAdapter.js.
      */
     function renameDevice(value) {
         return typeof value === 'string' ? value.replace(/Device="[^"]*"/, 'Device="Wii U"') : value;
@@ -579,7 +580,7 @@
     }
 
     // Game and ROM libraries open JellyEmu's emulators (EmulatorPage.js), which need WebAssembly,
-    // and the engine has none. The same test as Sidebar.js:1076 picks them out of the user's views,
+    // and the engine has none. The same test as Sidebar.js picks them out of the user's views,
     // and they never reach the sidebar, the home page or the settings lists.
     var GAME_NAME = /\b(games?|roms?|emulators?|emulation|jellyemu|retroarch|retrogames?)\b/i;
     var MEDIA_TYPES = ['homevideos', 'photos', 'movies', 'tvshows', 'music', 'musicvideos'];
@@ -590,7 +591,7 @@
 
     function isViewsUrl(input) {
         var u = typeof input === 'string' ? input : input && input.url;
-        return /\/Users\/[^\/?#]+\/Views([?#]|$)/.test(String(u || ''));
+        return /\/(?:Users\/[^\/?#]+\/Views|UserViews)([?#]|$)/i.test(String(u || ''));
     }
 
     /*
@@ -632,15 +633,26 @@
             return res;
         }
         return res.clone().text().then(function (text) {
-            if (!EMOJI_HINT.test(text)) {
+            if (!EMOJI_HINT.test(text) && text.indexOf('JellyEmu') < 0) {
                 return res;
             }
             var seen = { n: 0 };
             var data = stripEmojiIn(JSON.parse(text), seen);
-            if (!seen.n) {
-                return res;
+            // A mixed library can also contain ROMs tagged by the JellyEmu plugin.
+            var items = Array.isArray(data) ? data : data && (data.Items || data.SearchHints);
+            var removed = 0;
+            if (Array.isArray(items) && text.indexOf('JellyEmu') >= 0) {
+                for (var i = items.length - 1; i >= 0; i--) {
+                    var tags = items[i] && items[i].Tags;
+                    if (Array.isArray(tags) && tags.indexOf('JellyEmu') >= 0) {
+                        items.splice(i, 1);
+                        removed++;
+                    }
+                }
+                if (typeof data.TotalRecordCount === 'number') data.TotalRecordCount -= removed;
             }
-            note('emoji: stripped from ' + seen.n + (seen.n > 1 ? ' strings' : ' string'));
+            if (!seen.n && !removed) return res;
+            if (seen.n) note('emoji: stripped from ' + seen.n + (seen.n > 1 ? ' strings' : ' string'));
             return new Response(JSON.stringify(data), { status: res.status, statusText: res.statusText, headers: res.headers });
         }).then(null, function () {
             return res;
@@ -674,7 +686,7 @@
     }
 
     /*
-     * The server probe, GET <server>/System/Info/Public (api/ApiClient.js:729, AuthManager.js:433).
+     * The server probe, GET <server>/System/Info/Public (api/ApiClient.js, AuthManager.js).
      * Each one is logged with the kind of address it went to (scheme, host kind and port, never the
      * address itself, as with the wake lines), its status or failure kind and how long it took.
      * Only a base path is written beside that, never a header, query or body. A 200 whose body isn't the
@@ -783,7 +795,7 @@
         }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     }
 
-    // ApiClient.js:456, 473 send every API call through fetch; ApiClient.js:2772 uses XHR for probes.
+    // ApiClient uses fetch for the web platform and XHR for legacy callers.
     function installRequestRewrite() {
         var nativeFetch = window.fetch;
         window.fetch = function (input, init) {
@@ -829,7 +841,8 @@
     }
 
     function currentPage() {
-        return window.router && window.router.getCurrentPage();
+        var page = window.router && window.router.getCurrentPage();
+        return page && (page._realInstance || page);
     }
 
     // API bodies finish before fetch resolves, so ApiClient's abort timer covers body reads.
@@ -1129,14 +1142,14 @@
             };
         });
         var subtitle = player.setSubtitleStreamIndex;
-        player.setSubtitleStreamIndex = async function (index) {
+        player.setSubtitleStreamIndex = async function (index, setup) {
             var tracks = this.getSubtitleTracks();
             function bitmap(i) {
                 return tracks.some(function (t) { return t.Index === i && /^(pgs|pgssub|vobsub|dvdsub|dvd_subtitle|dvbsub)$/.test((t.Codec || '').toLowerCase()); });
             }
             var needsRestart = index !== this._currentSubtitleStreamIndex && (bitmap(index) || bitmap(this._currentSubtitleStreamIndex));
             // play()'s own setup passes the current index, so a change while it runs is the viewer's.
-            if (!needsRestart || !this._currentPlayOptions || this._burnInRestartInProgress) {
+            if ((setup && setup.initialSetup) || !needsRestart || !this._currentPlayOptions || this._burnInRestartInProgress) {
                 return subtitle.apply(this, arguments);
             }
             var options = Object.assign({}, this._currentPlayOptions, {
@@ -1148,14 +1161,18 @@
             this._currentSubtitleStreamIndex = index;
             this._currentPlayOptions = this._lastPlayOptions = options;
             this._burnInRestartInProgress = this._isRestarting = true;
+            this._restartOwner = options;
             try {
                 this.emit('restarting');
-                await this.stop();
-                await this.play(options);
-                this.emit('mediastreamschange', { subtitleStreamIndex: index });
+                await this.stop({ restart: true });
+                if (await this._playAfterRestartPause(options, 0) !== false) {
+                    this.emit('mediastreamschange', { subtitleStreamIndex: index });
+                }
             } finally {
-                this._burnInRestartInProgress = false;
-                clearRestart(this);
+                if (this._restartOwner === options) {
+                    this._burnInRestartInProgress = false;
+                    clearRestart(this);
+                }
             }
         };
     }
@@ -1164,25 +1181,32 @@
     function patchNative(backend) {
         if (!backend._playNative || backend._wiiuNativePatched) return;
         backend._wiiuNativePatched = true;
-        var end = backend._endNativeLoad;
         backend._endNativeLoad = function () {
             this._wiiuLoadGeneration = (this._wiiuLoadGeneration || 0) + 1;
-            clearTimeout(this._wiiuResumeTimer);
             if (this._wiiuCancelNative) this._wiiuCancelNative(canceledLoad());
-            if (end) return end.apply(this, arguments);
+            this._nativeHlsStarting = this._nativeHls = false;
+            if (state.hls) state.hls.settled();
         };
-        backend._applyPlaybackResume = function (video, options) {
+        // Let Litefin own the hls.js startup watchdog, retries and decode recovery.
+        backend._fallBackToHlsJs = function (video, options) {
+            clearTimeout(this._resumeFollowUpTimeout);
+            this._nativeHlsStarting = this._nativeHls = false;
+            state.hls.settled();
+            video.removeAttribute('src');
+            video.load();
+            video.autoplay = false;
+            return this._playWithHlsJs(video, options);
+        };
+        backend._retryNativeHls = function (video, reportError) {
             var self = this;
             var generation = self._wiiuLoadGeneration;
-            var seconds = (options.playerStartPositionTicks || 0) / 10000000;
-            if (seconds < 5 || video.currentTime >= seconds - 15) return;
-            video.currentTime = seconds;
-            clearTimeout(self._wiiuResumeTimer);
-            self._wiiuResumeTimer = setTimeout(function () {
-                if (generation === self._wiiuLoadGeneration && video.currentTime < seconds - 15) {
-                    self.onEvent({ type: 'resumeseekfailed', data: { targetPositionTicks: options.playerStartPositionTicks } });
-                }
-            }, 2000);
+            var options = Object.assign({}, self._currentPlayOptions, {
+                playerStartPositionTicks: Math.floor((video.currentTime || 0) * 10000000)
+            });
+            state.hls.failed(options.url, video.error);
+            self._fallBackToHlsJs(video, options).catch(function () {
+                if (generation === self._wiiuLoadGeneration) reportError();
+            });
         };
         backend._playNativeHls = async function (video, options) {
             var hls = state.hls;
@@ -1251,8 +1275,10 @@
                     if (!active() || playing) return;
                     playing = true;
                     try {
-                        if (options.autoPlay === false) video.pause();
-                        else {
+                        if (options.autoPlay === false) {
+                            video.pause();
+                            self._endResumeSuppression(video);
+                        } else {
                             try { await video.play(); }
                             catch (err) {
                                 if (!active()) return;
@@ -1315,7 +1341,9 @@
                         else later(poll, 500);
                     }).catch(function () { if (active()) later(poll, 500); });
                 }
-                if (/\.m3u8/i.test(options.url || '')) poll(); else load();
+                // A remote direct stream may allow media playback but block a script fetch.
+                if (options.playMethod !== 'DirectPlay' && /\.m3u8/i.test(options.url || '')) poll();
+                else load();
             });
         };
     }
@@ -1406,31 +1434,37 @@
         };
     }
 
-    // The router registers constructors before mounting pages, including the first login page.
+    // Each lazy route assigns its page before calling init, even with a warm chunk.
     function installPageGuards() {
+        function patchPage(page) {
+            var proto = Object.getPrototypeOf(page);
+            if (proto._startQuickConnect && !proto._wiiuLoginPatched) {
+                proto._wiiuLoginPatched = true;
+                patchLogin(proto);
+            }
+            if (proto._searchJellyfin && !proto._wiiuSearchPatched) {
+                proto._wiiuSearchPatched = true;
+                patchSearch(proto);
+            }
+            if (proto._setupFavoriteButton && !proto._wiiuSharePatched) {
+                proto._wiiuSharePatched = true;
+                patchShare(proto);
+            }
+            if (proto._initPlayer) observeMember(page, '_player', patchPlayer);
+        }
+
         function attach(router) {
             var register = router.register;
             router.register = function (pattern, PageClass) {
-                var proto = PageClass && PageClass.prototype;
-                if (!proto) return register.apply(this, arguments);
-                if (proto._startQuickConnect && !proto._wiiuLoginPatched) {
-                    proto._wiiuLoginPatched = true;
-                    patchLogin(proto);
-                }
-                if (proto._searchJellyfin && !proto._wiiuSearchPatched) {
-                    proto._wiiuSearchPatched = true;
-                    patchSearch(proto);
-                }
-                if (proto._setupFavoriteButton && !proto._wiiuSharePatched) {
-                    proto._wiiuSharePatched = true;
-                    patchShare(proto);
-                }
-                if (proto._initPlayer && !proto._wiiuPlayerPatched) {
-                    proto._wiiuPlayerPatched = true;
-                    Object.defineProperty(proto, '_player', {
+                if (pattern === '/emulator/:id') return;
+                if (/^\/(login|search|details|player)(\/|$)/.test(pattern)) {
+                    Object.defineProperty(PageClass.prototype, '_realInstance', {
                         configurable: true,
-                        get: function () { return this._wiiuPlayer || null; },
-                        set: function (value) { this._wiiuPlayer = value; if (value) patchPlayer(value); }
+                        get: function () { return this._wiiuPage; },
+                        set: function (page) {
+                            this._wiiuPage = page;
+                            if (page) patchPage(page);
+                        }
                     });
                 }
                 return register.apply(this, arguments);
@@ -1440,30 +1474,29 @@
     }
 
     /*
-     * What the first build lacks.
+     * What's hidden on a Wii U, and when.
      *  - Server discovery: on the web platform the app only scans when the viewer presses the
-     *    refresh button on the server screen (LoginPage.js:570 starts discoverServers with
-     *    isManual, ApiClient.js:3216, 3219, which then tries 254 addresses on each of up to four
+     *    refresh button on the server screen (LoginPage.js starts discoverServers with
+     *    isManual, ApiClient.js, which then tries 254 addresses on each of up to four
      *    /24 networks). Without window.wiiu.discovery the button is hidden and its click
      *    swallowed, so the server screen takes a typed address, a saved server or Quick
      *    Connect. With it the button stays and the scan is the engine's (see NEARBY).
-     *  - Without window.wiiu.trailer the trailer buttons are hidden (DetailsPage.js:216, 541,
-     *    SeerrDetailsPage.js:93) and their click swallowed. With it they stay and the trailer plays
+     *  - Without window.wiiu.trailer the trailer buttons are hidden (DetailsPage.js,
+     *    SeerrDetailsPage.js) and their click swallowed. With it they stay and the trailer plays
      *    in a <video> (see TRAILER). The Seerr button opens the same TrailerPlayer.showLegacy.
      *  - Playback speed: the engine plays 0.5 to 2 and lowers a rate its media can't play at
-     *    (PLAYBACK_RATE). With no rate support (has("playbackRate") false) the menu row (SettingsMenu.js:79) is removed from
+     *    (PLAYBACK_RATE). With no rate support (has("playbackRate") false) the menu row (SettingsMenu.js) is removed from
      *    the DOM when the menu draws, since its arrow navigation walks the .track-option nodes
-     *    (SettingsMenu.js:129, 161, 203) and a hidden row costs a dead key press, and
-     *    HtmlVideoPlayer.js:1009 can't change the rate.
+     *    (SettingsMenu.js) and a hidden row costs a dead key press, and
+     *    HtmlVideoPlayer.js can't change the rate.
      *  - The background service is off through the saved settings above, and so is Wake-on-LAN
      *    when the engine has no wake send.
-     *  - mediaSession is only used by the webOS adapter (WebOSAdapter.js:392), which never starts here.
      */
     // The offline page's Exit Application button and its footer. Out in every configuration: the
     // HOME menu is how the app is left, and the button overlapped the dialog's two buttons.
     var EXIT_BUTTONS = '.exit-btn, .offline-footer';
 
-    // The selector for every control hidden in this configuration, or '' when none is.
+    // The selector for every control hidden in this configuration.
     function hiddenSelector() {
         var parts = [];
         if (!discovery) {
@@ -1472,7 +1505,8 @@
         if (!trailers) {
             parts.push('.trailer-btn', '.seerr-trailer-btn');
         }
-        parts.push(EXIT_BUTTONS);
+        // The engine has one full-screen view. The About dialogs still show their QR codes.
+        parts.push(EXIT_BUTTONS, '#osdFullscreenBtn', '#btn-open-dashboard', '.about-qr-btn');
         return parts.join(', ');
     }
     var HIDDEN = hiddenSelector();
@@ -1482,12 +1516,16 @@
      * Settings rows that don't apply on a Wii U, found by the control inside each row
      * (SettingsPage.js: the dropdowns are buttons named <id>-btn). The row is the control's
      * closest .setting-item. Wake-on-LAN (only without the engine's wake send), the background service, trailers, the mouse wheel,
-     * hover and the update check have nothing to run on; the codec, passthrough, backend,
-     * subtitle engine and clock rows are set at every start (FORCED above), so a change would be
-     * undone; "Confirm on Exit" leads to the dead exit.
+     * hover and update checks have no handler. The codec, passthrough, backend
+     * and subtitle renderer are fixed. The global clock is hidden. "Confirm on Exit" leads to the dead exit.
      */
     var WOL_CONTROLS = ['#toggle-wol-on-startup', '#toggle-wol-on-timeout', '#toggle-wol-on-scan', '#toggle-wol-extended-wait', '#wol-mac-container'];
     var ROW_CONTROLS = (wakeOn ? [] : WOL_CONTROLS).concat([
+        '#display-scale-select-btn',
+        '#toggle-debug-movi-logs', '#toggle-debug-exoplayer-logs',
+        '#osd-hdr-color-select-btn', '#osd-hdr-brightness', '#osd-dovi-brightness',
+        '#toggle-low-vram-mode', '#toggle-disable-keep-alive', '#toggle-disable-css-pruning',
+        '#toggle-library-load-all-posters', '#toggle-library-poster-prefetch', '#play-queue-episode-limit-select-btn',
         '#time-format-select-btn',
         '#player-backend-select-btn',
         '#hevc-force-select-btn', '#hdr-force-select-btn', '#dv-force-select-btn', '#av1-force-select-btn',
@@ -1501,12 +1539,17 @@
         '#sidebar-logo-color-select-btn'
     ]);
     // Section titles (data-i18n) whose rows are all in the list above.
-    var ROW_TITLES = (wakeOn ? [] : ['WakeOnLanTitle']).concat(['Time', 'PlaybackCompatibility', 'AdvancedCodecSettings', 'TrailersSettings', 'Updates']);
+    var ROW_TITLES = (wakeOn ? [] : ['WakeOnLanTitle']).concat(['PlaybackCompatibility', 'AdvancedCodecSettings', 'TrailersSettings', 'Updates']);
 
     function hideElement(el) {
-        // Inline, so the app's focus walk skips it too (FocusManager.js:590, 599 read the style
+        // Inline, so the app's focus walk skips it too (FocusManager.js reads the style
         // attribute); the style rule below keeps it hidden if the app sets display again.
         el.style.setProperty('display', 'none', 'important');
+        if (el.classList.contains('about-qr-btn') && el.classList.contains('focused')) {
+            var close = document.querySelector('.about-dialog-close-btn');
+            if (close) shareFocus(close);
+        }
+        if (el.id === 'osdFullscreenBtn') el.tabIndex = -1;
     }
 
     function hideRows(root) {
@@ -1528,14 +1571,17 @@
         });
     }
 
-    // The color button lists (SettingsPage.js:5498) carry their options as JSON on the button.
+    // Dropdowns carry their options as JSON on the button.
     function trimActionLists(root) {
-        if (wakeOn) {
-            return;
-        }
-        Array.prototype.forEach.call(root.querySelectorAll('[data-options*="sendWol"]'), function (b) {
+        var selector = '#time-source-select-btn, #max-resolution-select-btn, #allowed-audio-channels-select-btn, #transcode-max-audio-channels-select-btn';
+        if (!wakeOn) selector += ', [data-options*="sendWol"]';
+        Array.prototype.forEach.call(root.querySelectorAll(selector), function (b) {
             try {
                 var list = JSON.parse(b.getAttribute('data-options')).filter(function (o) {
+                    if (b.id === 'time-source-select-btn') return o.value !== 'os';
+                    if (b.id === 'max-resolution-select-btn') return LIMITS['player:maxResolution'].indexOf(o.value) < 0;
+                    if (b.id === 'allowed-audio-channels-select-btn') return Number(o.value) <= 6;
+                    if (b.id === 'transcode-max-audio-channels-select-btn') return Number(o.value) <= 2;
                     return o.value !== 'sendWol';
                 });
                 b.setAttribute('data-options', JSON.stringify(list).replace(/'/g, '&#39;'));
@@ -1549,18 +1595,20 @@
         if (!root || root.nodeType !== 1) {
             return;
         }
-        if (HIDDEN) {
-            Array.prototype.forEach.call(root.querySelectorAll(HIDDEN), hideElement);
-            if (root.matches && root.matches(HIDDEN)) {
-                hideElement(root);
-            }
+        Array.prototype.forEach.call(root.querySelectorAll(HIDDEN), hideElement);
+        if (root.matches && root.matches(HIDDEN)) {
+            hideElement(root);
         }
+        Array.prototype.forEach.call(root.querySelectorAll('[data-i18n="PlayGame"]'), function (label) {
+            var button = label.closest('.play-btn');
+            if (button) hideElement(button);
+        });
         hideRows(root);
         trimActionLists(root);
         brandIn(root);
     }
 
-    // The app's back handler: HomePage.js:3237 asks to exit on B, and B never leaves the app, so
+    // The app's back handler: HomePage.js asks to exit on B, and B never leaves the app, so
     // Home swallows it. Anything else on top of Home (the sidebar's library menu, a dialog) keeps B.
     function isBack(e) {
         return e.keyCode === 27 || e.keyCode === 10009 || e.keyCode === 461 || e.key === 'Escape';
@@ -1579,16 +1627,14 @@
     }
 
     function hideUnsupported() {
-        if (HIDDEN) {
-            var style = document.createElement('style');
-            style.textContent = HIDDEN + ' { display: none !important; }';
-            (document.head || document.documentElement).appendChild(style);
-        }
+        var style = document.createElement('style');
+        style.textContent = HIDDEN + ' { display: none !important; }';
+        (document.head || document.documentElement).appendChild(style);
         ['click', 'mousedown'].forEach(function (type) {
             document.addEventListener(
                 type,
                 function (e) {
-                    var t = HIDDEN && e.target && e.target.closest ? e.target.closest(HIDDEN) : null;
+                    var t = e.target && e.target.closest ? e.target.closest(HIDDEN) : null;
                     if (t) {
                         e.stopImmediatePropagation();
                         e.preventDefault();
@@ -1607,17 +1653,9 @@
         }).observe(document.documentElement, { childList: true, subtree: true });
     }
 
-    /*
-     * Wording. The app's text comes from locales/<lang>.json, loaded by XHR (utils/i18n.js:34, 75,
-     * 119), the language and then en-us as the fallback. The responses are rewritten as they
-     * come in, so the app's files stay as they are and every language gets the same keys.
-     * 'tv' keys say Tizen or WebOS: they are replaced only where the loaded text still names one
-     * of them. The others describe the GamePad or credit Litefin, and are replaced in every language, in
-     * English.
-     * The color buttons are what keys.h sends: X, Y and the two stick presses (403 to 406).
-     */
+    // locale.patch passes the dictionary after Litefin pairs its keys with the translated values.
     var LOCALE_TV = {
-        LitefinTagline: 'Jellyfin Client for the Wii U',
+        ScrollPhysicsDescription: 'Choose how lists move when you scroll.',
         AppDescription: 'A lightweight Jellyfin client for the Wii U, built on the community-driven Litefin. Made for speed and simplicity.',
         DefaultTizenSans: 'Default'
     };
@@ -1630,6 +1668,9 @@
         'WakeOnLanStartupDescription'
     ];
     var LOCALE_PAD = {
+        LitefinTagline: 'Jellyfin Client for the Wii U',
+        TimeSourceDescription: 'Use the Wii U clock or get the time from the server.',
+        OptionSidebarBackButtonAuto: 'Automatic (shown on Wii U)',
         DevelopedBy: 'Litefin, developed by MoazSalem\nWii U port by HandyAndy87 on GitHub',
         HeaderRemoteButtons: 'GamePad Button Mapping',
         LabelRemoteRed: 'X Button Action',
@@ -1653,7 +1694,7 @@
         NoServersFound: 'No servers found. Type an address instead.'
     };
 
-    // The Sounds row in App Behavior (see addSoundsRow). Its text is the row's own fallback too.
+    // The Sounds row in Controls (see addSoundsRow). Its text is the row's own fallback too.
     var SOUNDS_TEXT = {
         WiiUSounds: 'Sounds',
         WiiUSoundsDescription: "The Wii U browser's taps and key sounds. They stay quiet while something plays.",
@@ -1664,16 +1705,8 @@
         return text.replace(/\bLitefin\b(?!U)/g, 'LitefinU');
     }
 
-    function patchLocale(text) {
-        var dict;
-        try {
-            dict = JSON.parse(text);
-        } catch (e) {
-            return text;
-        }
-        if (!dict || typeof dict !== 'object') {
-            return text;
-        }
+    function patchLocale(dict) {
+        state.locales++;
         Object.keys(LOCALE_TV).forEach(function (k) {
             if (typeof dict[k] !== 'string' || /Tizen|Web[O0]S/i.test(dict[k])) {
                 dict[k] = LOCALE_TV[k];
@@ -1695,42 +1728,17 @@
                 dict[k] = nameIt(dict[k]);
             }
         });
-        return JSON.stringify(dict);
-    }
-
-    function installLocalePatch() {
-        var desc = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText');
-        var open = XMLHttpRequest.prototype.open;
-        XMLHttpRequest.prototype.open = function (method, url) {
-            if (desc && desc.get && /\/locales\/[^\/?#]+\.json([?#]|$)/.test(String(url))) {
-                var raw = null;
-                var patched = null;
-                Object.defineProperty(this, 'responseText', {
-                    configurable: true,
-                    get: function () {
-                        var t = desc.get.call(this);
-                        if (t !== raw) {
-                            raw = t;
-                            patched = patchLocale(t);
-                            state.locales++;
-                        }
-                        return patched;
-                    }
-                });
-            }
-            return open.apply(this, arguments);
-        };
     }
 
     /*
      * NEARBY. The server screen lists the servers a scan finds, and on a webOS TV the scan is a
-     * service that answers over the Luna bus (ApiClient.js:3256, 3007): the app asks
+     * service that answers over the Luna bus (ApiClient.js): the app asks
      * luna://org.litefin.app.service for 'discover', the service pushes {results: {id: {Id, Name,
-     * Address}}} to onSuccess, and the app takes each one into its list (LoginPage.js:1544,
-     * 1620), de-duplicated by address, drawn as the cards the D-pad walks, with a tap or A
+     * Address}}} to onSuccess, and the app takes each one into its list,
+     * de-duplicated by address, drawn as the cards the D-pad walks, with a tap or A
      * filling in the address and connecting. window.webOS.service.request below is that service,
      * answered from window.wiiu.discovery: it sends Jellyfin's probe to UDP 7359 and hands each
-     * answer on. Nothing else reads window.webOS (the platform check reads the user agent).
+     * answer on. PlatformInfo reads the user agent.
      *
      * The app starts a scan when the screen opens (hasBackgroundDiscoveryService is true now),
      * waits 3 s from the first reply and cancels the request. Each scan empties the app's list
@@ -2039,9 +2047,9 @@
 
         // The app marks its focus with a .focused class and leaves document.activeElement alone,
         // and a render that replaces the cards (each scan does it, at its start and at its end,
-        // LoginPage.js:1517, 1596) keeps a focus only when activeElement is in the list (1659).
+        // LoginPage.js) keeps a focus only when activeElement is in the list.
         // So the card that had the focus is found again by its address and focused natively,
-        // which the app's focusin listener takes up (FocusManager.js:184), and its own render
+        // which the app's focusin listener takes up (FocusManager.js), and its own render
         // keeps it from then on.
         var wanted = null;
 
@@ -2140,14 +2148,6 @@
     var WAKE_TIMEOUT = cfg.wakeTimeout || 90000;
     var WAKE_GAP = cfg.wakeGap || 1000;
     var WAKE_PROBE_TIMEOUT = 2500;
-    var wakeBridge = (function () {
-        var w = window.wiiu;
-        try {
-            return w && w.has && w.has('wake') && w.wake && typeof w.wake.send === 'function' && typeof w.wake.network === 'function' ? w.wake : null;
-        } catch (e) {
-            return null;
-        }
-    })();
 
     // "a0:b1:c2:d3:e4:f5" from six hex bytes with ":", "-" or nothing between them, else "".
     function wakeMac(text) {
@@ -2262,7 +2262,7 @@
     }
 
     /*
-     * Litefin's own wake call, ApiClient.js:3090: webOS.service.request on the app's Luna service
+     * Litefin's own wake call, ApiClient.js: webOS.service.request on the app's Luna service
      * with method 'wol' and parameters {mac}, sent by Wake on startup, on timeout, on scan and the
      * X/Y action. It answers success when at least one packet went out and failure when none did,
      * which Litefin shows as "Failed to send Wake-on-LAN packet". Each call sends one round, to
@@ -2272,9 +2272,7 @@
      */
     function lunaWol(opts) {
         function fail(why) {
-            var line = 'wake: refused, ' + why;
-            note(line);
-            warn('litefinu: ' + line);
+            trace('wake: refused, ' + why);
             if (opts.onFailure) {
                 opts.onFailure({ returnValue: false, errorText: why });
             }
@@ -2324,9 +2322,7 @@
         if (!sent) {
             return fail(refusal);
         }
-        var line = 'wake: sent, ' + sent + ' packet' + (sent > 1 ? 's' : '') + (refusal ? ', then refused: ' + refusal : '');
-        note(line);
-        warn('litefinu: ' + line);
+        trace('wake: sent, ' + sent + ' packet' + (sent > 1 ? 's' : '') + (refusal ? ', then refused: ' + refusal : ''));
         if (opts.onSuccess) {
             opts.onSuccess({ returnValue: true, sent: sent });
         }
@@ -2554,10 +2550,7 @@
                     retry.click();
                 }
             },
-            log: function (line) {
-                note(line);
-                warn('litefinu: ' + line);
-            }
+            log: trace
         });
 
         // Servers with a MAC on file, newest first.
@@ -2620,7 +2613,7 @@
                 btn.tabIndex = 0;
                 btn.textContent = 'Wake server';
                 btn.addEventListener('click', press);
-                container.insertBefore(btn, connect ? connect.nextSibling : null);
+                (connect ? connect.parentNode : container).insertBefore(btn, connect ? connect.nextSibling : null);
                 var line = document.createElement('p');
                 line.className = 'wiiu-wake-status';
                 line.id = 'wiiu-wake-status';
@@ -2657,7 +2650,7 @@
                 small.tabIndex = 0;
                 small.textContent = 'Wake server';
                 small.addEventListener('click', press);
-                head.insertBefore(small, refresh || null);
+                (refresh ? refresh.parentNode : head).insertBefore(small, refresh || null);
             }
         }
 
@@ -2678,7 +2671,7 @@
                     b.textContent = label;
                 }
                 if (b.dataset.wakeTarget !== t) b.dataset.wakeTarget = t;
-                // Inline, so the app's focus walk skips a hidden button too (FocusManager.js:590).
+                // Inline, so the app's focus walk skips a hidden button too (FocusManager.js).
                 var want = t ? '' : 'none';
                 if (b.style.display !== want) {
                     b.style.display = want;
@@ -2686,7 +2679,7 @@
                 }
             });
             if (changed && window.__litefinuFocus) {
-                // The app caches each section's focusable list (FocusManager.js:564).
+                // The app caches each section's focusable list (FocusManager.js).
                 window.__litefinuFocus.invalidateCache();
             }
             var line = document.getElementById('wiiu-wake-status');
@@ -2795,8 +2788,7 @@
                     var data = wakeLoad();
                     data[server] = { macs: macs, broadcast: (net && net.broadcast) || wakeBroadcast(wakeHost(server)), seen: now() };
                     wakeStore(data);
-                    note('wake: ' + macs.length + ' MAC' + (macs.length === 1 ? '' : 's') + ' kept');
-                    warn('litefinu: wake: ' + macs.length + ' MAC' + (macs.length === 1 ? '' : 's') + ' kept');
+                    trace('wake: ' + macs.length + ' MAC' + (macs.length === 1 ? '' : 's') + ' kept');
                 })
                 .then(
                     function () {
@@ -2855,8 +2847,8 @@
 
     /*
      * The app's own logo and name where the page draws Litefin's. The sign-in screen's left panel
-     * (LoginPage.js:104, 283) holds a mark picture and an h1 that says Litefin: both go for the
-     * lockup, mark and wordmark in one picture. The sidebar header (Sidebar.js:61) holds the mark
+     * (LoginPage.js) holds a mark picture and an h1 that says Litefin: both go for the
+     * lockup, mark and wordmark in one picture. The sidebar header (Sidebar.js) holds the mark
      * picture, an inline SVG of Litefin's fin that the logo color setting shows in its place, and
      * a span with the name: the SVG goes, so the mark picture (icon-130.png, ours) is the only
      * logo, and the span says LitefinU. The favicon and the touch icon are icon-80.png, ours.
@@ -2943,8 +2935,8 @@
     var FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex], .focusable, .server-item, .user-item';
     var JUMP_TOP = { 428: 1, 36: 1 };
     var JUMP_BOTTOM = { 427: 1, 35: 1 };
-    var PAGE_UP = { 412: 1, 33: 1 };
-    var PAGE_DOWN = { 417: 1, 34: 1 };
+    var PAGE_UP = { 412: 1, 227: 1, 33: 1 };
+    var PAGE_DOWN = { 417: 1, 228: 1, 34: 1 };
     var walking = false;
 
     function focusedControl() {
@@ -2999,7 +2991,7 @@
     }
 
     // Arrows until focus stops moving, or until it has gone past a box height when page is set. The
-    // app drops a move within 125 ms of the last (FocusManager.js:40, 311), so they go 140 ms apart.
+    // app drops a move within 125 ms of the last (FocusManager.js), so they go 140 ms apart.
     // A jump puts the box at its edge first, so the view moves at once and focus follows. Any real
     // key stops a walk.
     var WALK_STEPS = 60;
@@ -3090,16 +3082,13 @@
     var rateIgnored = false;
 
     function rateCapable() {
-        var w = window.wiiu;
+        var w = bridgeWith('video');
+        if (!w) {
+            return false;
+        }
         try {
-            if (!w || !w.has || !w.has('video')) {
-                return false;
-            }
             var caps = w.capabilities;
-            if (caps && Object.prototype.hasOwnProperty.call(caps, 'playbackRate')) {
-                return w.has('playbackRate');
-            }
-            return true;
+            return !(caps && Object.prototype.hasOwnProperty.call(caps, 'playbackRate')) || !!bridgeWith('playbackRate');
         } catch (e) {
             return false;
         }
@@ -3188,8 +3177,8 @@
 
     /*
      * Desktop test only (WIIU_OVERRIDES.emulate). Makes a desktop WebKit answer media probes the
-     * way the engine does, so WebProfile's own probes (WebProfile.js:71-142) and hls.js
-     * (HtmlVideoPlayer.js:256) see the same engine: no WebAssembly, and MSE for fragmented MP4
+     * way the engine does, so WebProfile's own probes (WebProfile.js) and hls.js
+     * (HtmlVideoPlayer.js) see the same engine: no WebAssembly, and MSE for fragmented MP4
      * with H.264 and AAC only.
      */
     function emulateEngine() {
@@ -3248,14 +3237,16 @@
                 warn('litefinu: playback: ' + text);
             } catch (e) {}
         }
-        hls.useNative = function (url, engineSaysYes) {
+        hls.useNative = function (url, engineSaysYes, needsHeaders) {
             var why = !nativeHls
                 ? 'LITEFINU_NATIVE_HLS is off'
                 : !engineSaysYes
                   ? 'canPlayType has no HLS'
-                  : failedItems[itemOf(url)]
-                    ? 'native HLS failed for this item'
-                    : '';
+                  : needsHeaders
+                    ? 'proxy headers require hls.js'
+                    : failedItems[itemOf(url)]
+                      ? 'native HLS failed for this item'
+                      : '';
             if (why) {
                 hls.hlsjs++;
                 line('hls.js for ' + pathOf(url) + ' (' + why + ')');
@@ -3296,14 +3287,15 @@
         };
         hls.failed = function (url, err) {
             hls.fallbacks++;
-            failedItems[itemOf(url)] = true;
+            var id = itemOf(url);
+            if (id) failedItems[id] = true;
             var code = err && (err.code || err.name || err.message);
             line('native HLS failed' + (code ? ' (' + code + ')' : '') + ', hls.js for ' + pathOf(url));
         };
     }
 
     /*
-     * The detail page's action row (DetailsPage.js:193-238) is one line for any title. The row is
+     * The detail page's action row (DetailsPage.js) is one line for any title. The row is
      * a wrapping flex box, and a title with subtitles, a resume point or an episode's neighbors
      * has more buttons than the info column holds. After every change to the row this picks the
      * largest button size, from 66 css px down to the 60 px on screen that the GamePad shows at 40
@@ -3311,8 +3303,8 @@
      * ends inside the row. If the smallest size still overflows, the least used actions are marked
      * data-wiiu-more and hidden, one at a time in MOVE_ORDER, until the row fits. The patched More
      * menu (patches/details-more.patch) lists the marked ones. Hiding is inline, which the app's
-     * focus walk skips (FocusManager.js:590), and it is redone after each change the app makes to
-     * its own buttons (it clears the focus cache itself when it does, DetailsPage.js:988, 6145).
+     * focus walk skips (FocusManager.js), and it is redone after each change the app makes to
+     * its own buttons (it clears the focus cache itself when it does, DetailsPage.js).
      */
     var MOVE_ORDER = ['ghost-btn', 'reset-btn', 'shuffle-btn', 'wiiu-share-btn', 'prev-episode-btn', 'next-episode-btn', 'audio-btn', 'subtitle-btn', 'watched-btn', 'favorite-btn'];
 
@@ -3323,7 +3315,7 @@
 
     function rowButtons(row) {
         return Array.prototype.filter.call(row.children, function (el) {
-            return !el.classList.contains('action-btn-tooltip-bar');
+            return !el.classList.contains('action-btn-tooltip-bar') && !el.classList.contains('mobile-action-break');
         });
     }
 
@@ -3390,12 +3382,14 @@
         return true;
     }
 
-    // The focus label sits under the focused button (DetailsPage.js:610-615), so it moves with it.
+    // The focus label sits under the focused button (DetailsPage.js), so it moves with it, and
+    // stays inside the row, so a long one clears the poster.
     function placeTip(row) {
         var bar = row.querySelector('.action-btn-tooltip-bar');
         var f = row.querySelector('.focused') || (row.contains(document.activeElement) ? document.activeElement : null);
         if (bar && f && f.offsetWidth) {
-            bar.style.left = f.offsetLeft + f.offsetWidth / 2 + 'px';
+            var half = bar.offsetWidth / 2;
+            bar.style.left = Math.max(half, Math.min(f.offsetLeft + f.offsetWidth / 2, row.clientWidth - half)) + 'px';
             bar.style.top = f.offsetTop + f.offsetHeight + 'px';
         }
     }
@@ -3545,7 +3539,10 @@
                         right = r.right;
                         widest = classOf(el);
                     }
-                    for (var box = el.parentElement; clips.length < 3 && box; box = box === host ? null : box.parentElement) {
+                    // Only its own box can clip a fixed element, and what's inside it stops there too.
+                    var inner = el;
+                    for (var box = el.parentElement; clips.length < 3 && box && getComputedStyle(inner).position !== 'fixed'; box = box === host ? null : box.parentElement) {
+                        inner = box;
                         var edge = clipRight(box);
                         if (edge !== null) {
                             var text = classOf(el) + '>' + classOf(box);
@@ -3591,7 +3588,7 @@
 
     /*
      * TRAILER: a window.YT.Player for TrailerPlayer.js's internal_iframe path (_createYTPlayer,
-     * TrailerPlayer.js:545), over a <video> and window.wiiu.trailer. The app resolves the video id
+     * TrailerPlayer.js), over a <video> and window.wiiu.trailer. The app resolves the video id
      * and answers with a "wiiutrailer" event: a src to play, or the words to show. A source that
      * fails, or doesn't start in START_MS, is reported with step(), and the app answers with the
      * next one down, which picks up where the last one was. MOST_STEPS caps the steps a trailer
@@ -3816,16 +3813,8 @@
         if (!soundsApi() || document.getElementById('wiiu-sounds-row')) {
             return;
         }
-        var title = root.querySelector ? root.querySelector('.setting-section-title[data-i18n="AppBehavior"]') : null;
-        if (!title) {
-            return;
-        }
-        var last = title;
-        for (var n = title.nextElementSibling; n && !n.classList.contains('setting-section-title'); n = n.nextElementSibling) {
-            if (n.classList.contains('setting-item')) {
-                last = n;
-            }
-        }
+        var title = root.querySelector && root.querySelector('.setting-section-title[data-i18n="HeaderRemoteButtons"]');
+        if (!title) return;
         var row = document.createElement('div');
         row.className = 'setting-item';
         row.id = 'wiiu-sounds-row';
@@ -3851,7 +3840,7 @@
             applySounds();
             note('sounds: switch ' + (soundsOn() ? 'on' : 'off'));
         });
-        last.parentNode.insertBefore(row, last.nextSibling);
+        title.parentNode.insertBefore(row, title);
     }
 
     function installSounds() {
@@ -3927,7 +3916,7 @@
 
         function isLiveItem() {
             try {
-                var page = window.router.getCurrentPage();
+                var page = currentPage();
                 var item = page && page._item;
                 var player = page && page._player;
                 return !!(item && item.Type === 'TvChannel' && player && player.getDurationTicks() === 0);
@@ -3980,7 +3969,7 @@
             document.addEventListener(type, refresh, true);
         });
         window.addEventListener('hashchange', refresh);
-        // OK on the focused badge: OSDController.js:2400 only acts on a control with a data-action.
+        // OK on the focused badge: OSDController.js only acts on a control with a data-action.
         window.addEventListener(
             'keydown',
             function (e) {
@@ -4010,12 +3999,13 @@
      *
      * Keys go to the dialog from a capture listener on window, ahead of the app's own on
      * document, and none reaches the app while it's up, B included. The button goes in before
-     * _setupFavoriteButton runs (DetailsPage.js:6392), which clears the row's focus cache after.
+     * _setupFavoriteButton runs (DetailsPage.js), which clears the row's focus cache after.
      */
     var SHARE_TYPES = { Movie: 1, Series: 1, Episode: 1 };
     var SHARE_MAX = 200;
     var SHARE_CUT = '...';
     var SHARE_READY_MS = cfg.shareReadyMs || 20000;
+    var DROPPED = {};
     var SHARE_ASK_WORDS = 'Do you want to share this to Miiverse?';
     var SHARE_READY_WORDS = 'Getting Miiverse ready...';
     var SHARE_NOTE_MS = 5000;
@@ -4547,6 +4537,7 @@
         var c = share.api;
         var text = share.text;
         var item = share.item;
+        var box = share.box;
         share.step = 'wait';
         share.posting = true;
         share.sent = false;
@@ -4557,6 +4548,12 @@
         trace('share: posting');
         nextFrame(function () {
             cardImage(item).then(function (image) {
+                // HOME or the time limit took the box down, so nothing posts.
+                if (share.box !== box) {
+                    share.posting = false;
+                    trace('share: dropped before the post');
+                    return DROPPED;
+                }
                 var body = { text: text };
                 if (image) {
                     body.externalImage = image;
@@ -4575,7 +4572,9 @@
                 }
                 return answer;
             }).then(function (a) {
-                shareAnswered(c, a);
+                if (a !== DROPPED) {
+                    shareAnswered(c, a);
+                }
             }, function () {
                 shareAnswered(c, null);
             });
@@ -4688,13 +4687,12 @@
 
     /*
      * The server screen puts the focus on #server-url by itself when it opens: its section is
-     * activated with no origin element, which focuses the first control (FocusManager.js:488, 1074,
-     * LoginPage.js:795, 914, 1407), and a timer calls focus() on the field (LoginPage.js:549, 932,
-     * 1408). That draws the focus and brings up the keyboard before anyone touched anything. The
-     * first is undone by clearing the focus after such an activation, the second by dropping focus()
-     * on the field while it is read-only. The click handler clears readOnly before it calls focus()
-     * (LoginPage.js:647-650), so a tap or Enter still focuses the field, and the first D-pad move
-     * picks a control through the app's own focus walk.
+     * activated with no origin element, which focuses the first control, and a timer in
+     * LoginPage.js calls focusElement() on the field. That draws the focus before anyone touched
+     * anything, and a first D-pad down lands on Connect. The activation is undone by clearing the
+     * focus after it. Outside a key press, focusElement() and focus() skip the field while it is
+     * read-only. The click handler clears readOnly before it calls focus(), so a tap or Enter still
+     * focuses the field, and the first D-pad move picks a control through the app's own focus walk.
      */
     function holdServerFocus() {
         var native = HTMLInputElement.prototype.focus;
@@ -4713,6 +4711,23 @@
             },
             set: function (m) {
                 manager = m;
+                var handleKey = m._handleKey;
+                var inKey = false;
+                m._handleKey = function () {
+                    inKey = true;
+                    try {
+                        return handleKey.apply(this, arguments);
+                    } finally {
+                        inKey = false;
+                    }
+                };
+                var focusElement = m.focusElement;
+                m.focusElement = function (element) {
+                    if (!inKey && element && element.id === 'server-url' && element.readOnly) {
+                        return;
+                    }
+                    return focusElement.apply(this, arguments);
+                };
                 var set = m.setActiveSection;
                 m.setActiveSection = function (name, restore, from) {
                     var out = set.apply(this, arguments);
@@ -4735,7 +4750,7 @@
     guarded('installRequestRewrite', installRequestRewrite);
     guarded('installPageGuards', installPageGuards);
     guarded('installStorageRetry', installStorageRetry);
-    guarded('installLocalePatch', installLocalePatch);
+    state.patchLocale = patchLocale;
     guarded('holdServerFocus', holdServerFocus);
     guarded('installFocusInk', installFocusInk);
     guarded('installNearby', installNearby);

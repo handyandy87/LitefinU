@@ -7,8 +7,7 @@
 //   PLAYWRIGHT_DIR=<dir with node_modules/playwright-core> node playback.test.mjs [dist dir]
 import { onPageError, reportAllowedErrors } from './page-errors.mjs';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
-import net from 'node:net';
+import { startPageServer } from './page-server.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start as startMock, requests, clearRequests, setFaults, setSubtitleFixtures } from './mock-jellyfin.mjs';
@@ -39,32 +38,9 @@ function check(name, ok, detail) {
     }
 }
 
-function freePort() {
-    return new Promise((resolve) => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => {
-            const port = s.address().port;
-            s.close(() => resolve(port));
-        });
-    });
-}
-
 const mock = await startMock(0);
 const mockUrl = 'http://127.0.0.1:' + mock.address().port;
-const pagePort = await freePort();
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(pagePort), '--host', '127.0.0.1'], {
-    stdio: 'ignore'
-});
-const pageUrl = 'http://127.0.0.1:' + pagePort + '/';
-for (let i = 0; i < 50; i++) {
-    try {
-        const res = await fetch(pageUrl);
-        await res.arrayBuffer();
-        if (res.ok) {
-            break;
-        }
-    } catch (e) {}
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url: pageUrl } = await startPageServer(dist);
 
 const browser = await webkit.launch();
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -132,7 +108,7 @@ const near = (list, t) => list.some((x) => Math.abs(x - t) < 3);
 // request waits on an init segment the mock doesn't have.
 const hlsjsStart = (page) =>
     page.evaluate(() => {
-        const hls = window.router.getCurrentPage()._player._backend._hlsPlayer;
+        const hls = window.router.getCurrentPage()._realInstance._player._backend._hlsPlayer;
         return hls ? hls.config.startPosition : null;
     });
 
@@ -141,6 +117,9 @@ try {
     // goes to the element, and the log names the path without the token.
     let page = await playItem({ canPlay: true, mode: 'play' });
     let s = await state(page);
+    check('OSD hides fullscreen and keeps volume', await page.evaluate(() =>
+        getComputedStyle(document.getElementById('osdFullscreenBtn')).display === 'none' &&
+        getComputedStyle(document.getElementById('osdVolumeGroup')).display !== 'none'));
     check('native: the master went to video.src', s.loads.length === 1 && s.loads[0].includes(MASTER), JSON.stringify(s.loads.map((l) => l.split('?')[0])));
     check('native: the master URL carries the token', s.loads.length > 0 && /ApiKey=mocktoken/.test(s.loads[0]));
     check('native: hls.js never fetched the variant', gets('main.m3u8').length === 0, gets('main.m3u8').length);
@@ -167,7 +146,7 @@ try {
     // position it got to, and the player's own track switch doesn't ask for another.
     clearRequests();
     await page.evaluate(() => {
-        window.router.getCurrentPage()._player.setAudioStreamIndex(2);
+        window.router.getCurrentPage()._realInstance._player.setAudioStreamIndex(2);
     });
     await sleep(page, 6000);
     s = await state(page);
@@ -269,8 +248,8 @@ try {
         check(name + ': hls.js fetched the variant', gets('main.m3u8').length > 0);
         check(name + ': the log says why', s.lines.some((l) => l === 'hls.js for ' + MASTER + ' (' + why + ')'), JSON.stringify(s.lines));
         if (query) {
-            const first = infos().map((r) => r.video[0]);
-            check(name + ': the profile keeps Litefin\'s fMP4 row first', first.length > 0 && first.every((c) => c === 'mp4'), JSON.stringify(first));
+            const first = infos().map((r) => r.video.slice(0, 2).join());
+            check(name + ': the profile keeps Litefin\'s TS then fMP4 order', first.length > 0 && first.every((c) => c === 'ts,mp4'), JSON.stringify(first));
         }
         await page.context().close();
     }
@@ -279,7 +258,7 @@ try {
     page = await playItem({ canPlay: true, mode: 'play' });
     check('APP-002: startup is still polling before Back', (await state(page)).loads.length === 0);
     await page.evaluate(() => window.router.getCurrentPage().onBack());
-    await page.evaluate(() => { if (window.router.getCurrentPage()._player) window.router.getCurrentPage().onBack(); });
+    await page.evaluate(() => { if (window.router.getCurrentPage()?._realInstance?._player) window.router.getCurrentPage().onBack(); });
     await sleep(page, 16000);
     s = await state(page);
     check('APP-002: canceled manifest response never assigns a source', s.loads.length === 0, JSON.stringify(s.loads));
@@ -299,21 +278,21 @@ try {
     page = await playItem({ canPlay: true, mode: 'play' });
     for (const index of [3, -1]) {
         clearRequests();
-        await page.evaluate(async (index) => { await window.router.getCurrentPage()._player.setSubtitleStreamIndex(index); }, index);
+        await page.evaluate(async (index) => { await window.router.getCurrentPage()._realInstance._player.setSubtitleStreamIndex(index); }, index);
         const requestsNow = infos();
         check('APP-001: subtitle ' + index + ' restarts the stream', requestsNow.length === 1 && requestsNow[0].SubtitleStreamIndex === index, JSON.stringify(requestsNow));
         check('APP-001: subtitle switch preserves audio and position', requestsNow[0]?.AudioStreamIndex === 1 && Math.abs(requestsNow[0]?.StartTimeTicks / 10000000 - RESUME) < 3);
     }
     setFaults([{ path: '/Subtitles/', status: 503 }]);
-    await page.evaluate(async () => { await window.router.getCurrentPage()._player.setSubtitleStreamIndex(4); });
+    await page.evaluate(async () => { await window.router.getCurrentPage()._realInstance._player.setSubtitleStreamIndex(4); });
     await sleep(page, 500);
     check('APP-011: subtitle failure is visible', await page.locator('#syncPlayNotifPrimary').textContent() === 'Subtitles could not be loaded');
     setFaults(); clearRequests();
-    await page.evaluate(async () => { await window.router.getCurrentPage()._player.setSubtitleStreamIndex(4); });
+    await page.evaluate(async () => { await window.router.getCurrentPage()._realInstance._player.setSubtitleStreamIndex(4); });
     check('APP-011: selecting the failed track again downloads captions', requests().some((r) => r.kind === 'Subtitle'));
     setFaults([{ path: '/PlaybackInfo', status: 503 }]);
     const error = await page.evaluate(async () => {
-        const player = window.router.getCurrentPage()._player;
+        const player = window.router.getCurrentPage()._realInstance._player;
         const errors = []; player.on('error', (err) => errors.push(err));
         await player.setSubtitleStreamIndex(3).catch(() => {});
         return { count: errors.length, restarting: player._isRestarting, burning: player._burnInRestartInProgress };

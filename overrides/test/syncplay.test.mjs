@@ -7,9 +7,8 @@
 //
 //   PLAYWRIGHT_DIR=<dir with node_modules/playwright-core> node syncplay.test.mjs [dist dir]
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startPageServer } from './page-server.mjs';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start as startMock, requests, clearRequests, syncPlay } from './mock-jellyfin.mjs';
@@ -38,32 +37,9 @@ function check(name, ok, detail) {
     }
 }
 
-function freePort() {
-    return new Promise((resolve) => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => {
-            const port = s.address().port;
-            s.close(() => resolve(port));
-        });
-    });
-}
-
 const mock = await startMock(0);
 const mockUrl = 'http://127.0.0.1:' + mock.address().port;
-const pagePort = await freePort();
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(pagePort), '--host', '127.0.0.1'], {
-    stdio: 'ignore'
-});
-const pageUrl = 'http://127.0.0.1:' + pagePort + '/';
-for (let i = 0; i < 50; i++) {
-    try {
-        const res = await fetch(pageUrl);
-        await res.arrayBuffer();
-        if (res.ok) {
-            break;
-        }
-    } catch (e) {}
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url: pageUrl } = await startPageServer(dist);
 
 const browser = await webkit.launch();
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -121,7 +97,7 @@ const ops = (op) => requests().filter((r) => r.kind === 'SyncPlay' && r.op === o
 
 // The group's position against the client's, in ms: positive when the client is behind.
 const behind = async (page) => syncPlay.position() - (await client(page)).ms;
-const player = (page, expr) => page.evaluate(`(() => { const p = window.router.getCurrentPage()._player; return ${expr}; })()`);
+const player = (page, expr) => page.evaluate(`(() => { const p = window.router.getCurrentPage()._realInstance._player; return ${expr}; })()`);
 
 try {
     // Rate support: join, play, pause, seek, and both corrections.

@@ -1,0 +1,77 @@
+--- a/src/pages/LoginPage.js
++++ b/src/pages/LoginPage.js
+@@ -96,4 +96,5 @@
+         // Stop any active discovery when leaving page
+         cancelDiscovery();
++        this._closeClearServers?.();
+         // Always cancel any in-flight Quick Connect poll on teardown
+         this._cancelQuickConnect();
+@@ -659,5 +660,5 @@
+         // Clear saved servers button — wipes stored server sessions and updates the list
+         this.$('#clear-saved-servers')?.addEventListener('click', () => {
+-            this._clearSavedServers();
++            this._confirmClearSavedServers();
+         });
+
+@@ -1594,4 +1595,8 @@
+             return true;
+         }
++        if (this._closeClearServers) {
++            this._closeClearServers();
++            return true;
++        }
+         return this._goBack();
+     }
+@@ -1768,8 +1773,49 @@
+         this._renderDiscoveredServers();
+
+-        // Move focus away from the now-hidden clear button so spatial nav stays on a visible control
+-        if (document.activeElement?.id === 'clear-saved-servers') {
+-            (this.$('#refresh-discovery') || this._serverInput)?.focus();
++        // Move focus away from the now-hidden clear button so spatial nav stays on a visible control.
++        // FocusManager marks the focus with its class, not the browser's own focus.
++        if (this.$('#clear-saved-servers')?.classList.contains('focused')) {
++            const refresh = this.$('#refresh-discovery');
++            focusManager.focusElement(refresh?.offsetParent ? refresh : this.$('.connect-btn'));
+         }
++    }
++
++    // Asks before _clearSavedServers, with the look of ExitDialog. Cancel has the focus first, and
++    // Back, Cancel and a tap outside the box all close it with nothing cleared.
++    _confirmClearSavedServers() {
++        if (this._closeClearServers) return;
++        const title = `${i18n.t('ClearSavedServers')}?`;
++        const overlay = document.createElement('div');
++        overlay.id = 'clear-servers-dialog';
++        overlay.className = 'modal-overlay visible';
++        overlay.innerHTML = `
++            <div class="settings-modal exit-dialog-modal" role="dialog" aria-modal="true" aria-label="${title}">
++                <div class="modal-header">
++                    <h2>${title}</h2>
++                </div>
++                <div class="modal-actions" id="clear-servers-actions" style="margin-top: 0; justify-content: center; gap: 16px;">
++                    <button class="modal-action-btn" id="clear-servers-no" tabindex="0">${i18n.t('ButtonCancel')}</button>
++                    <button class="modal-action-btn danger-btn" id="clear-servers-yes" tabindex="0">${i18n.t('ButtonClear')}</button>
++                </div>
++            </div>
++        `;
++        document.body.appendChild(overlay);
++        focusManager.pushTrap(overlay.querySelector('#clear-servers-actions'), {
++            orientation: 'horizontal',
++            defaultFocusSelector: '#clear-servers-no'
++        });
++
++        this._closeClearServers = () => {
++            this._closeClearServers = null;
++            overlay.remove();
++            focusManager.popTrap();
++        };
++        overlay.onclick = (e) => {
++            e.stopPropagation();
++            const clear = e.target.closest('#clear-servers-yes');
++            if (!clear && !e.target.closest('#clear-servers-no') && e.target !== overlay) return;
++            this._closeClearServers?.();
++            if (clear) this._clearSavedServers();
++        };
+     }
+

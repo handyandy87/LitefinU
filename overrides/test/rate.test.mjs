@@ -6,10 +6,8 @@
 //   PLAYWRIGHT_DIR=<dir with node_modules/playwright-core> node rate.test.mjs [dist dir]
 import { onPageError, reportAllowedErrors } from './page-errors.mjs';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startPageServer } from './page-server.mjs';
 import fs from 'node:fs';
-import http from 'node:http';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,28 +31,7 @@ function check(name, ok, detail) {
     }
 }
 
-const port = await new Promise((resolve) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-        const p = s.address().port;
-        s.close(() => resolve(p));
-    });
-});
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(port), '--host', '127.0.0.1'], { stdio: 'ignore' });
-const url = 'http://127.0.0.1:' + port + '/';
-for (let i = 0; i < 50; i++) {
-    const up = await new Promise((resolve) => {
-        const req = http.get(url, (res) => {
-            res.resume();
-            resolve(res.statusCode === 200);
-        });
-        req.on('error', () => resolve(false));
-        req.setTimeout(2000, () => req.destroy());
-    });
-    if (up) {
-        break;
-    }
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url } = await startPageServer(dist);
 
 // What the engine does with a rate: it plays 0.5 to 2, lowers a rate above cap to cap and reads
 // that back with a ratechange. follow=false is a build that plays at 1 and keeps the page's rate.

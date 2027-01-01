@@ -12,10 +12,8 @@
 import { onPageError, reportAllowedErrors } from './page-errors.mjs';
 import { fakeCommunity } from './native-stand-in.mjs';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { startPageServer } from './page-server.mjs';
 import fs from 'node:fs';
-import http from 'node:http';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start as startMock, setPublicInfoMode, setImageCors, VARIANTS } from './mock-jellyfin.mjs';
@@ -40,34 +38,10 @@ function check(name, ok, detail) {
     }
 }
 
-const freePort = () =>
-    new Promise((resolve) => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => {
-            const port = s.address().port;
-            s.close(() => resolve(port));
-        });
-    });
-
 setPublicInfoMode('ok');
 const mock = await startMock(0);
 const mockUrl = 'http://127.0.0.1:' + mock.address().port;
-const pagePort = await freePort();
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(pagePort), '--host', '127.0.0.1'], { stdio: 'ignore' });
-const pageUrl = 'http://127.0.0.1:' + pagePort + '/';
-for (let i = 0; i < 50; i++) {
-    const up = await new Promise((resolve) => {
-        const req = http.get(pageUrl, (res) => {
-            res.resume();
-            resolve(res.statusCode === 200);
-        });
-        req.on('error', () => resolve(false));
-        req.setTimeout(2000, () => req.destroy());
-    });
-    if (up) {
-        break;
-    }
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url: pageUrl } = await startPageServer(dist);
 
 const browser = await webkit.launch();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -406,6 +380,20 @@ async function tv() {
     });
     await sleep(300);
 
+    // Hidden right after Yes, before the post starts: nothing posts, and the next press asks again.
+    const before = (await seen(page)).posts;
+    await page.click('.wiiu-share-btn');
+    await sleep(200);
+    await page.evaluate(() => {
+        document.querySelector('.wiiu-share-yes').click();
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+    });
+    await sleep(900);
+    s = await seen(page);
+    check('hidden before the post starts posts nothing', s.boxes === 0 && s.posts === before, JSON.stringify(s));
+
     // Touch: the button, Cancel and Yes take taps.
     await page.click('.wiiu-share-btn');
     await sleep(200);
@@ -687,6 +675,8 @@ async function gamepad() {
     const spin = await look(page, '.wiiu-share-spin');
     if (renderDir) await page.screenshot({ path: path.join(renderDir, 'share-wait-gamepad.png') });
     check('gamepad: the spinner shows', spin && spin.height >= 48, spin && spin.height);
+    const turning = await page.evaluate(() => getComputedStyle(document.querySelector('.wiiu-share-spin')).animationName);
+    check('gamepad: the spinner turns', turning === 'wiiu-share-spin', turning);
     await sleep(2200);
     await page.context().close();
 }

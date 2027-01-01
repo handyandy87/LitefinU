@@ -1,7 +1,6 @@
 // The GamePad's buttons as the keys Litefin reads, as rows over the framework's default table.
-// Litefin installs its Tizen key handler on every browser that isn't webOS, ours included, and that
-// handler goes by keyCode alone, so each button sends the code Litefin's handler has for what the
-// button should do. A key the engine has no code for goes to the page as a script event.
+// gamepad.patch gives the web adapter the host's media, channel, Info and color codes.
+// A key the engine has no code for goes to the page as a script event.
 //
 // The default already has the D-pad as arrows, A as Enter, B as Escape (Litefin takes 27 and 8 as
 // back too, outside text fields), - as Info (457), X and Y as red and green (403, 404) and the stick

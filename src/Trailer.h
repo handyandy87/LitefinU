@@ -178,7 +178,7 @@ public:
 private:
     // Asks clients from m_client on until one gives a rung that plays, or a refusal.
     Result walk(Result::Kind none);
-    bool ask(const Client&, Answer&, int& status);
+    bool ask(const Client&, Answer&);
     // From m_rung on, the first rung whose segment lists read, or false when none.
     bool settle();
     Result current();
@@ -215,7 +215,8 @@ PageAnswer answerFor(int request, const Result&, const std::string& folder, unsi
 // caller to remove.
 bool writeFiles(const PageAnswer&, const std::string& folder, std::vector<std::string>& written);
 
-// "abcdefghijk" from a watch, youtu.be, embed or shorts url, or the id itself; empty when it isn't one.
-std::string videoIdOf(const std::string&);
+// Removes the playlists a run that never got to its end left in folder, by the names answerFor
+// gives them, and nothing else there.
+void removeLeftovers(const std::string& folder);
 
 } // namespace Trailer

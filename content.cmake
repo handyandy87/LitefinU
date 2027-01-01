@@ -1,6 +1,6 @@
 # LitefinU's /vol/content on top of what the web app build packs: Litefin's built web app in
 # litefinu/ with its license, and our overrides in overrides/, or the placeholder page in litefinu/
-# when there's no build of it.
+# when there's no build of it. make app REQUIRE_WEB=1, which a release runs, fails there instead.
 set(WEB_DIR "${APP_DIR}/web/src/dist/modern" CACHE PATH "Litefin's built modern web app, from fetch.sh")
 set(WEB_LICENSE "${APP_DIR}/web/src/LICENSE" CACHE FILEPATH "Litefin's license file, from fetch.sh")
 # Litefin's files go in as fetch.sh built them, each its own file, none changed.
@@ -21,6 +21,8 @@ if(EXISTS "${WEB_DIR}/index.html" AND EXISTS "${WEB_LICENSE}")
         "${APP_DIR}/overrides/wiiu-overrides.js" "${APP_DIR}/overrides/card-lockup.png" "${APP_DIR}/overrides/serve.py")
     configure_file("${APP_DIR}/overrides/wiiu-layout.css" "${CONTENT_DIR}/overrides/wiiu-layout.css" COPYONLY)
     message(STATUS "LitefinU: the web app from ${WEB_DIR}")
+elseif(DEFINED ENV{REQUIRE_WEB})
+    message(FATAL_ERROR "LitefinU: no web app at ${WEB_DIR} or no license at ${WEB_LICENSE}, and REQUIRE_WEB is set. Run make web on a clean checkout.")
 else()
     configure_file("${APP_DIR}/placeholder/index.html" "${CONTENT_DIR}/${APP_FOLDER}/index.html" COPYONLY)
     message(STATUS "LitefinU: no web app at ${WEB_DIR}, so the placeholder page. Run fetch.sh for it.")

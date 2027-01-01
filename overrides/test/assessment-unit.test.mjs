@@ -7,8 +7,8 @@ import { start, setFaults, setQuickConnect, setSubtitleFixtures, route, USERS } 
 import { fakeStorage } from './native-stand-in.mjs';
 
 const source = readFileSync(process.env.OVERRIDE_SOURCE || new URL('../wiiu-overrides.js', import.meta.url), 'utf8');
-const hooks = ['patchPlayer', 'patchNative', 'patchLogin', 'patchSearch', 'guardedRequest', 'installPageGuards',
-    'installWake', 'installNearby', 'wakeUrl', 'patchDirectPlay', 'eatHomeBack', 'installStorageRetry', 'seedSettings', 'shareText', 'shareWords'];
+const hooks = ['patchPlayer', 'patchNative', 'installHlsChoice', 'patchLogin', 'patchSearch', 'guardedRequest', 'installPageGuards',
+    'trimActionLists', 'stripEmojiResponse', 'installWake', 'installNearby', 'wakeUrl', 'patchDirectPlay', 'eatHomeBack', 'installStorageRetry', 'seedSettings', 'shareText', 'shareWords'];
 const script = source.slice(0, source.indexOf("    guarded('markLayout'")) +
     'window.hooks = {' + hooks.map((name) => name + ': typeof ' + name + ' === "function" ? ' + name + ' : undefined').join(',') + '};})();';
 const flush = () => new Promise(setImmediate);
@@ -53,7 +53,7 @@ function environment(options = {}) {
     };
     const window = { WIIU_OVERRIDES: {}, wiiu: options.bridge, addEventListener() {}, fetch: options.fetch || (async () => new Response('', { status: 503 })) };
     const context = vm.createContext({ window, document, location: { hash: '#/home' }, navigator: { userAgent: '' }, console,
-        localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value),
+        localStorage: { getItem: (key) => storage.get(key) ?? null, removeItem: (key) => storage.delete(key), setItem: (key, value) => storage.set(key, value),
             get length() { return storage.size; }, key: (i) => [...storage.keys()][i] ?? null },
         AbortController, Response, Proxy, URL, DOMException, TextDecoder,
         Date: class extends Date { constructor(...args) { super(...(args.length ? args : [time])); } },
@@ -95,11 +95,105 @@ test('page hooks: plain redirect routes and constructors retain their registrati
     env.window.router.register('/', redirect);
     env.window.router.register('/series/:id/season/:seasonId', redirect);
     class PlayerPage { _initPlayer() {} }
-    env.window.router.register('/player/:id/:resume', PlayerPage);
-    const page = new PlayerPage(); page._player = playerFixture();
+    class ProxyPage {}
+    env.window.router.register('/emulator/:id', ProxyPage);
+    env.window.router.register('/player/:id/:resume', ProxyPage);
+    const proxy = new ProxyPage();
+    const page = proxy._realInstance = new PlayerPage();
+    page._player = playerFixture();
     assert.equal(page._player._wiiuPatched, true);
     assert.equal(registered.length, 3);
     assert.equal(registered[0][1], redirect);
+});
+
+test('memory and player limits apply to global settings and each saved user', () => {
+    const expected = {
+        'litefin:lowVramMode': 'true', 'pref:disableKeepAlive': 'true', 'pref:compositorKeepAwake': 'false',
+        'pref:libraryLoadAllPosters': 'false', 'pref:libraryPosterPrefetch': 'false', 'pref:cssPruning': 'true',
+        'player:playQueueEpisodeLimit': '10', 'pref:displayScale': '1', 'pref:checkForUpdates': 'false',
+        'player:playerBackend': 'html5', 'player:assRenderer': 'libjass', 'player:pgsPlaybackMode': 'burn'
+    };
+    const saved = Object.fromEntries(Object.keys(expected).map(k => [k, 'other']));
+    saved['player:timeSource'] = 'os';
+    saved['player:maxResolution'] = '3840x2160';
+    saved['player:allowedAudioChannels'] = '8';
+    saved['player:transcodeMaxAudioChannels'] = '6';
+    const env = environment({ storage: { ...saved, 'litefin:user_settings_a': JSON.stringify(saved),
+        'litefin:user_settings_b': JSON.stringify({ 'player:maxResolution': '1280x720', 'player:allowedAudioChannels': 2 }) } });
+    env.hooks.seedSettings();
+    const global = Object.fromEntries(env.storage);
+    const a = JSON.parse(global['litefin:user_settings_a']);
+    const b = JSON.parse(global['litefin:user_settings_b']);
+    for (const settings of [global, a, b]) {
+        for (const [name, value] of Object.entries(expected)) assert.equal(settings[name], value, name);
+        assert.equal(settings['player:timeSource'], undefined);
+        assert.equal(settings['player:transcodeMaxAudioChannels'], undefined);
+    }
+    for (const settings of [global, a]) {
+        assert.equal(settings['player:maxResolution'], undefined);
+        assert.equal(settings['player:allowedAudioChannels'], undefined);
+    }
+    assert.equal(b['player:maxResolution'], '1280x720');
+    assert.equal(b['player:allowedAudioChannels'], 2);
+});
+
+test('player menus retain supported resolution and channel options', () => {
+    const env = environment();
+    for (const [id, values, keep] of [
+        ['time-source', ['browser', 'os', 'server'], ['browser', 'server']],
+        ['max-resolution', ['auto', '7680x4320', '3840x2160', '1920x1080', '1280x720'], ['auto', '1920x1080', '1280x720']],
+        ['allowed-audio-channels', [-1, 8, 6, 2, 1], [-1, 6, 2, 1]],
+        ['transcode-max-audio-channels', [-1, 8, 6, 2, 1], [-1, 2, 1]]
+    ]) {
+        let data = JSON.stringify(values.map(value => ({ value })));
+        const button = { id: id + '-select-btn', getAttribute: () => data, setAttribute: (_, v) => { data = v; } };
+        env.hooks.trimActionLists({ querySelectorAll: sel => sel.includes('#' + button.id) ? [button] : [] });
+        assert.deepEqual(JSON.parse(data).map(o => o.value), keep);
+    }
+});
+
+test('mixed libraries keep books and hide JellyEmu games even without emoji', async () => {
+    const env = environment();
+    env.window.Emoji = { strip: text => text };
+    const book = { Type: 'Book', Name: 'Games' };
+    const response = Response.json({ Items: [book, { Type: 'Book', Tags: ['JellyEmu'] }], TotalRecordCount: 20 });
+    assert.deepEqual(await (await env.hooks.stripEmojiResponse(response)).json(), { Items: [book], TotalRecordCount: 19 });
+});
+
+test('HLS with proxy headers goes to hls.js and a failed remote stream does not block others', () => {
+    const env = environment();
+    env.hooks.installHlsChoice();
+    const hls = env.window.__wiiuOverrides.hls;
+    assert.equal(hls.useNative('/master.m3u8', true, true), false);
+    hls.failed('/remote.m3u8', { code: 3 });
+    assert.equal(hls.useNative('/second.m3u8', true), true);
+    hls.failed('/Videos/ab/stream.hls', { code: 3 });
+    assert.equal(hls.useNative('/Videos/ab/master.m3u8', true), false);
+});
+
+test('direct HLS uses native playback and hands one failure to hls.js at the current position', async () => {
+    const env = environment();
+    const player = backend();
+    const video = new Video();
+    const calls = [];
+    video.removeAttribute = () => {};
+    video.load = () => {};
+    player._playWithHlsJs = async (_, options) => { calls.push(options); };
+    const options = player._currentPlayOptions = { url: '/Videos/ab/stream.hls', isHls: true };
+    env.window.__wiiuOverrides.hls = { settled() {}, starting() {}, played() {}, failed() {} };
+    env.hooks.patchNative(player);
+    player._nativeHls = true;
+    const start = player._playNativeHls(video, options);
+    video.fire('canplay');
+    await start;
+    assert.deepEqual(video.loads, [options.url]);
+    assert.equal(player._nativeHlsStarting, false);
+    video.currentTime = 19;
+    player._retryNativeHls(video, assert.fail);
+    assert.equal(player._nativeHls, false);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].playerStartPositionTicks, 190000000);
+    assert.equal(calls[0].isHls, true);
 });
 
 test('APP-002: stop, replacement and destroy settle polling without assigning a late source', async () => {
@@ -160,6 +254,10 @@ function playerFixture() {
         _playbackMode: 'auto', _playSetupInProgress: false,
         getSubtitleTracks: () => [{ Index: 3, Codec: 'pgs' }, { Index: 4, Codec: 'subrip' }],
         getCurrentAudioStreamIndex: () => 2, getCurrentPositionTicks: () => 6000000000,
+        async _playAfterRestartPause(options) {
+            if (this._restartOwner !== options) return false;
+            return this.play(options);
+        },
         emit() {}, async stop() {}, async setSubtitleStreamIndex(index) { this._currentSubtitleStreamIndex = index; },
         async _getPlaybackInfo() {}, async play(options) { this.options = options; }
     };

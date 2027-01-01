@@ -8,7 +8,7 @@
 // makes). run.sh sets both up.
 import { onPageError, reportAllowedErrors } from './page-errors.mjs';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { freePort, startPageServer } from './page-server.mjs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
@@ -60,36 +60,9 @@ function mine(name) {
     return ok;
 }
 
-function freePort() {
-    return new Promise((resolve) => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => {
-            const port = s.address().port;
-            s.close(() => resolve(port));
-        });
-    });
-}
-
 const mock = await startMock(0);
 const mockUrl = 'http://127.0.0.1:' + mock.address().port;
-const pagePort = await freePort();
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(pagePort), '--host', '127.0.0.1'], {
-    stdio: 'ignore'
-});
-const pageUrl = 'http://127.0.0.1:' + pagePort + '/';
-for (let i = 0; i < 50; i++) {
-    const up = await new Promise((resolve) => {
-        const req = http.get(pageUrl, (res) => {
-            res.resume();
-            resolve(res.statusCode === 200);
-        });
-        req.on('error', () => resolve(false));
-        req.setTimeout(2000, () => req.destroy());
-    });
-    if (up) {
-        break;
-    }
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url: pageUrl } = await startPageServer(dist);
 
 const browser = await webkit.launch();
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -346,6 +319,14 @@ async function wakeChecks() {
     await sleep(page, 2500);
     let ui = await wakeUi(page);
     check('wake: a down server with a MAC shows its address beside Connect and in the list header', ui.shown === 2 && ui.beside && ui.inHeader && ui.label === 'Wake server: ' + sleeper.url, JSON.stringify(ui));
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('.server-section .connect-btn, .server-section .server-proxy-headers-btn, .server-section .wiiu-wake-btn, .discovered-header h3')].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { name: e.className || e.tagName, l: r.left, r: r.right, t: r.top, b: r.bottom, text: e.scrollWidth, room: e.clientWidth };
+    }));
+    const right = await page.evaluate(() => document.querySelector('.server-section .server-url-input').getBoundingClientRect().right);
+    check('wake: the buttons hold their labels, stay in the form and don\'t overlap',
+        boxes.length === 5 && boxes.every((a, i) => a.text <= a.room && a.r <= right + 1 && boxes.every((b, j) => i === j || a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t)),
+        JSON.stringify(boxes));
     check('wake: nothing is sent before the button is pressed', (await page.evaluate(() => window.__wake.sends.length)) === 0);
     if (process.env.WAKE_SHOTS) {
         await page.screenshot({ path: path.join(process.env.WAKE_SHOTS, 'wake-button.png') });
@@ -791,7 +772,6 @@ async function wakeMacChecks() {
     }
 }
 
-
 // The lines a console run reads to see what the app tried. They go out as warnings, which the engine
 // writes to log.txt.
 async function connectLogChecks() {
@@ -1199,7 +1179,6 @@ async function brandChecks(page, name) {
     check(name + ': title names LitefinU', /LitefinU/.test(m.title) && !/Litefin(?!U)/.test(m.title), m.title);
 }
 
-
 // Card fit. The page buffer is 1280x720 on the TV and the GamePad shows that whole buffer at two
 // thirds, so a card is visible on both when it is inside that rect. The page is always laid out in
 // 1280x720: the UI scale is a CSS zoom on the page area, not a smaller window.
@@ -1213,7 +1192,7 @@ const CARDS = [
     '.server-item',
     '.user-item',
     '.setting-item',
-    '.settings-content',
+    '.settings-content-panel',
     '.details-actions .btn',
     '.details-title',
     '.library-grid .media-card',
@@ -1472,6 +1451,7 @@ async function rowChecks(page, name) {
     if (m.tip) {
         check(name + ': the focus label is not on a button', m.boxes.every((b) => !rectsMeet(b, m.tip)), JSON.stringify(m.tip));
         check(name + ': the focus label is below the row', m.tip.top >= Math.max(...m.boxes.map((b) => b.bottom)) - 0.5, m.tip.top);
+        check(name + ': the focus label stays inside the row', m.tip.left >= m.rowBox.left - 0.5 && m.tip.right <= m.rowBox.right + 0.5, JSON.stringify([m.tip, m.rowBox]));
         check(name + ': the focus label is not on the overview', !m.overview || !rectsMeet(m.overview, m.tip), JSON.stringify([m.overview, m.tip]));
         check(name + ': the focus label is inside the picture', m.tip.left >= 0 && m.tip.right <= SAFE_X + 0.5, m.tip.left + '..' + m.tip.right);
     }
@@ -1495,7 +1475,16 @@ try {
             await sleep(bp, 2000);
             await brandChecks(bp, 'sign-in screen at ' + scale);
             await signIn(bp);
+            const asked = [];
+            const onReq = (r) => /\/Images\/Backdrop/.test(r.url()) && asked.push(new URL(r.url()).pathname);
+            bp.on('request', onReq);
             await go(bp, '#/home', 2500);
+            bp.off('request', onReq);
+            const hero = await bp.evaluate(() => ({
+                slides: document.querySelectorAll('.hero-item').length,
+                images: document.querySelectorAll('.hero-backdrop-img').length
+            }));
+            check('home at ' + scale + ': a title with no backdrop asks for none', hero.slides > 0 && hero.images === 0 && asked.length === 0, JSON.stringify([hero, asked]));
             const sb = await bp.evaluate((fin) => {
                 const i = document.querySelector('.sidebar-logo-img');
                 return {
@@ -1510,7 +1499,6 @@ try {
             await ctx.close();
         }
     }
-
 
     // Every screen with a card or a right-hand column, at UI scale 1 and 1.25, in the 1280x720 picture
     // the TV shows and the GamePad shows at two thirds.
@@ -1550,8 +1538,9 @@ try {
                 await go(fp, hash, 2500);
                 n += await fitChecks(fp, label + ', ' + tag);
             }
-            const tabNames = await fp.evaluate(() => [...document.querySelectorAll('.settings-menu-btn')].map((b) => b.getAttribute('data-tab')));
             await go(fp, '#/settings', 2000);
+            const tabNames = await fp.evaluate(() => [...document.querySelectorAll('.settings-menu-btn')].map((b) => b.getAttribute('data-tab')));
+            check('settings tabs to measure', tabNames.length >= 8, tabNames.length);
             for (const t of tabNames) {
                 if (t === 'debug') {
                     continue;
@@ -1566,7 +1555,7 @@ try {
                 n += await fitChecks(fp, 'settings ' + t + ', ' + tag);
             }
             await fp.evaluate(() => {
-                const b = [...document.querySelectorAll('.settings-menu-btn')].find((x) => x.getAttribute('data-tab') === 'appearance');
+                const b = [...document.querySelectorAll('.settings-menu-btn')].find((x) => x.getAttribute('data-tab') === 'display');
                 if (b) {
                     b.click();
                 }
@@ -1734,15 +1723,16 @@ try {
         check('sign-in buttons are at least 66 px', sizes.length > 0 && sizes.every((h) => h >= 66), sizes.join(','));
 
         // The locale files, in another language: Tizen and WebOS wording goes, the color labels change.
-        const de = await page.evaluate(
-            () =>
-                new Promise((resolve) => {
-                    const x = new XMLHttpRequest();
-                    x.open('GET', '/locales/de.json');
-                    x.onload = () => resolve(JSON.parse(x.responseText));
-                    x.send();
-                })
-        );
+        const de = await page.evaluate(async () => {
+            const [keys, values] = await Promise.all(['_keys', 'de'].map(name =>
+                fetch('/locales/' + name + '.json').then(res => res.json())));
+            const dict = Object.fromEntries(keys.map((key, i) => [key, values[i]]));
+            window.__wiiuOverrides.patchLocale(dict);
+            return { LabelRemoteRed: dict.LabelRemoteRed, LitefinTagline: dict.LitefinTagline };
+        });
+        check('low memory layout and no cached pages', await page.evaluate(() =>
+            document.documentElement.dataset.lowVram === 'true' && window.router.isKeepAliveDisabled() &&
+            document.documentElement.dataset.deviceType !== 'tv'));
         check('de locale: red label', de.LabelRemoteRed === 'X Button Action', de.LabelRemoteRed);
         check('de locale: tagline has no Tizen', !/Tizen|WebOS/i.test(de.LitefinTagline || ''), de.LitefinTagline);
 
@@ -1859,6 +1849,12 @@ try {
         check('settings has its tabs', tabs >= 8, tabs);
         const rows = [
             '#toggle-wol-on-startup', '#toggle-wol-on-timeout', '#toggle-wol-on-scan', '#toggle-wol-extended-wait', '#wol-mac-container',
+            '#display-scale-select-btn',
+            '#toggle-debug-movi-logs', '#toggle-debug-exoplayer-logs',
+            '#osd-hdr-color-select-btn', '#osd-hdr-brightness', '#osd-dovi-brightness',
+            '#toggle-low-vram-mode', '#toggle-disable-keep-alive', '#toggle-disable-css-pruning',
+            '#toggle-library-load-all-posters', '#toggle-library-poster-prefetch', '#play-queue-episode-limit-select-btn',
+            '#toggle-focus-first-item-library', '#sidebar-logo-color-select-btn',
             '#time-format-select-btn', '#player-backend-select-btn', '#hevc-force-select-btn', '#hdr-force-select-btn',
             '#dv-force-select-btn', '#av1-force-select-btn', '#vp9-force-select-btn', '#dts-force-select-btn',
             '#truehd-force-select-btn', '#eac3-force-select-btn', '#mp2-force-select-btn', '#transcode-audio-codec-select-btn',
@@ -1871,9 +1867,7 @@ try {
         let descSizes = [];
         for (let i = 0; i < tabs; i++) {
             // The debug tab lists the app's module names, Tizen ones among them.
-            if ((await page.evaluate((i) => document.querySelectorAll('.settings-menu-btn')[i].getAttribute('data-tab'), i)) === 'debug') {
-                continue;
-            }
+            const tab = await page.evaluate(i => document.querySelectorAll('.settings-menu-btn')[i].dataset.tab, i);
             await page.evaluate((i) => document.querySelectorAll('.settings-menu-btn')[i].click(), i);
             await sleep(page, 500);
             const seen = await page.evaluate((rows) => {
@@ -1892,9 +1886,27 @@ try {
                 return { out, titles, opts, text: document.getElementById('page-container').innerText, sizes, btns };
             }, rows);
             Object.assign(found, seen.out);
-            allText += '\n' + seen.text + '\n' + seen.opts;
+            if (tab === 'display') {
+                check('Time keeps browser and server sync without a TV clock', seen.titles.includes('Time') &&
+                    await page.evaluate(() => {
+                        const time = document.getElementById('time-source-select-btn');
+                        return time.offsetParent && JSON.parse(time.dataset.options).map(o => o.value).join() === 'browser,server' &&
+                            !!document.getElementById('time-timezone-select-btn');
+                    }));
+            }
+            if (tab === 'plugins') {
+                check('plugins keep server status and hide the browser shortcut', await page.evaluate(() =>
+                    !!document.getElementById('seerr-status-card').offsetParent &&
+                    getComputedStyle(document.getElementById('btn-open-dashboard')).display === 'none'));
+            }
+            if (tab === 'player') {
+                const choices = await page.evaluate(() => ['max-resolution', 'allowed-audio-channels', 'transcode-max-audio-channels']
+                    .map(id => JSON.parse(document.getElementById(id + '-select-btn').dataset.options).map(o => o.value).join(',')));
+                check('supported video and audio options', choices.join('|') === 'auto,1920x1080,1280x720|-1,6,2,1|-1,2,1', choices.join('|'));
+            }
+            if (tab !== 'debug') allText += '\n' + seen.text + '\n' + seen.opts;
             descSizes = descSizes.concat(seen.sizes);
-            ['WakeOnLanTitle', 'Time', 'PlaybackCompatibility', 'AdvancedCodecSettings', 'TrailersSettings', 'Updates'].forEach((t) =>
+            ['WakeOnLanTitle', 'PlaybackCompatibility', 'AdvancedCodecSettings', 'TrailersSettings', 'Updates'].forEach((t) =>
                 check('section title ' + t + ' is hidden on tab ' + i, !seen.titles.includes(t))
             );
             check('settings buttons are at least 66 px on tab ' + i, seen.btns.every((x) => x >= 66), seen.btns.join(','));
@@ -1948,6 +1960,16 @@ try {
             check('about lists Litefin before the port (' + id + ')', t.indexOf('moazsalem') >= 0 && t.indexOf('moazsalem') < t.indexOf('handyandy87'), t);
             check('about credits are two lines (' + id + ')', credits && credits.lines === 2, credits && credits.lines);
             check('about credits are on screen (' + id + ')', credits && credits.bottom <= 720, credits && credits.bottom);
+            await page.click('#btn-about-plugins');
+            await page.waitForSelector('.about-dialog-close-btn');
+            check('plugin QR codes stay visible without external window buttons', await page.evaluate(() => {
+                const modal = document.querySelector('.about-dialog-modal');
+                const buttons = [...modal.querySelectorAll('.about-qr-btn')];
+                return buttons.length === 2 && buttons.every(b => getComputedStyle(b).display === 'none') &&
+                    [...modal.querySelectorAll('img')].filter(img => img.offsetParent).length === 2;
+            }));
+            await page.click('.about-dialog-close-btn');
+            await sleep(page, 400);
             if (process.env.ABOUT_SHOTS) {
                 await page.screenshot({ path: path.join(process.env.ABOUT_SHOTS, 'about-' + id + '.png') });
             }
@@ -2262,11 +2284,19 @@ try {
             const at = () => cp.evaluate(() => { const f = document.querySelector('.focused') || document.activeElement; return f.id || f.className; });
             await press(cp, 'ArrowUp', 5);
             order.push(await at());
-            for (let i = 0; i < 4; i++) {
+            for (let i = 0; i < 3; i++) {
                 await press(cp, 'ArrowDown');
                 order.push(await at());
             }
-            check(tag + ': focus goes field, Connect, refresh, first card, second card', /server-url/.test(order[0]) && /connect-btn/.test(order[1]) && /refresh-discovery/.test(order[2]) && /server-item/.test(order[3]) && /server-item/.test(order[4]) && order[3] !== order[4], JSON.stringify(order));
+            check(tag + ': Down goes field, Connect, first card, second card', /server-url/.test(order[0]) && /connect-btn/.test(order[1]) && /server-item/.test(order[2]) && /server-item/.test(order[3]) && order[2] !== order[3], JSON.stringify(order));
+            // The list's own buttons sit at the right, under Proxy Headers.
+            const side = [];
+            await press(cp, 'ArrowUp', 5);
+            for (const key of ['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown']) {
+                await press(cp, key);
+                side.push(await at());
+            }
+            check(tag + ': Connect, Proxy Headers, clear, refresh, then a card', /connect-btn/.test(side[0]) && /proxy-headers-btn/.test(side[1]) && /clear-saved-servers/.test(side[2]) && /refresh-discovery/.test(side[3]) && /server-item/.test(side[4]), JSON.stringify(side));
             await ctx.close();
         }
 

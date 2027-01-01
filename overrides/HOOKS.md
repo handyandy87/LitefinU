@@ -1,8 +1,7 @@
 # What the overrides rely on in Litefin
 
-Everything here is checked against Litefin at the commit `fetch.sh` pins, b281d88. Paths are in
-Litefin's source tree and line numbers are at that commit. When the pin moves, go down every row
-and check it still holds.
+These paths start at `src/` in Litefin v2.13.0, commit `7b02141`. Line numbers refer to the
+unpatched source. Check every row when the pin moves.
 
 ## How the overrides get in
 
@@ -16,141 +15,95 @@ page's own scripts either, so the app reads `index.html` from its content and gi
 
 Litefin's file on disk is not touched. `serve.py` does the same to a copy served from a computer.
 
-Litefin's hard reloads go to `index.html` itself (`pages/SettingsPage.js:11303, 12184`,
-`pages/ProfilesPage.js:352`, `pages/PlayerPage.js:4680`), and so does the error page's Try again.
-The app takes a main-frame load it didn't start as one of those and loads the start page again the
-same way (`src/OwnLoads.h`).
+The app repeats this for a main-frame load it did not start (`src/OwnLoads.h` in the port).
+This covers Try again and reloads from `pages/settings/SettingsPage.js:1354`,
+`pages/settings/controllers/SettingsResetController.js:36-69`, `pages/settings/tabs/BackupTab.js:276`,
+`pages/ProfilesPage.js:372-380` and `pages/PlayerPage.js:6043`.
 
-Needs from `index.html`: a `<head>` tag, and Litefin's first script (`js/logger.js`, line 1 of its
-script tags) after it. `localStorage` is copied into memory when `StorageService` loads, and the
-user agent is read when `PlatformInfo` loads, so the overrides have to run before them.
+Injection comes before the first inline script in `index.html:4-5` and `js/logger.js` at 121.
+It has to precede platform detection and the storage snapshot.
 
 ## wiiu-overrides.js
 
-| What it relies on | Where | Used by |
-|---|---|---|
-| localStorage copied into memory at import | `utils/StorageService.js:77` | seedSettings |
-| with settings per user, a user's settings are one JSON object under `litefin:user_settings_<id>` | `utils/StorageService.js:169` | seedSettings writes the forced keys into each |
-| `player:` key prefix, `get` reads it | `utils/PlayerSettings.js:717, 735` | seedSettings |
-| defaults: bitrate 134, assRenderer 206, pgsPlaybackMode 307, background service 467 | `utils/PlayerSettings.js` | seedSettings |
-| player backend `html5` | `player/core/JellyfinPlayer.js:630, 661` | seedSettings |
-| background service gate | `api/ApiClient.js:3130` | seedSettings |
-| Wake-on-LAN on scan, `pref:enableWolOnServerScan` | `api/ApiClient.js:3234` | seedSettings |
-| PGS burn mode | `api/profiles/BaseProfile.js:63` | seedSettings |
-| color key action setting | `core/RemoteButtonManager.js:68` | seedSettings |
-| user agent checks (Chrome 51, Tizen and webOS 75 and 109), tizen globals 102, tier 142 | `utils/PlatformInfo.js` | forceWebPlatform |
-| `getActiveProfileModule` picks `WebProfile` | `api/DeviceProfile.js:21` | installRequestRewrite |
-| transcoding rows: fMP4 HLS first, then TS, which go first with native HLS on | `api/profiles/WebProfile.js:480, 497` | installRequestRewrite |
-| profile built from probes: direct play 335-377, transcode 475, level 51 at 539, codec profiles 586, return 681, bitrate 211 and 274 | `api/profiles/WebProfile.js` | installRequestRewrite |
-| subtitle list | `api/profiles/BaseProfile.js:18` | installRequestRewrite |
-| profile sent in PlaybackInfo | `api/ApiClient.js:2064` | installRequestRewrite |
-| profile sent in capabilities | `api/AuthManager.js:384, 626, 738, 849, 1188` | installRequestRewrite |
-| fetch call sites, JSON body, Authorization header | `api/ApiClient.js:407, 433, 456, 473` | installRequestRewrite |
-| the API abort timer remains active until fetch resolves; JSON and text bodies are consumed afterward | `api/ApiClient.js:448, 478, 511` | guardedRequest reads the body once before returning a response over the same bytes |
-| `window.router` is assigned before routes are registered, and registration receives page constructors | `core/Router.js:68, 411`, `core/App.js:904` | installPageGuards patches prototypes before pages mount |
-| Quick Connect uses fetch for initiation, polling and token exchange; cancellation clears the interval; the authorized secret is captured before cancellation | `pages/LoginPage.js:1856-1975`, `api/ApiClient.js:773-815` | patchLogin invalidates receivers and requests; guardedRequest rejects overlapping polls and restores login after exchange failure; after a good exchange Back leaves the sign-in to finish (`api/AuthManager.js:723-748`, `pages/LoginPage.js:1922`) |
-| search methods use the receiver's query/provider, results, render methods and `$`; the page has loading and focus-section methods | `pages/SearchPage.js:350-551`, `pages/Page.js:176-228` | patchSearch isolates each request, searches again once the text changes and exposes Retry for failed queries |
-| `_initPlayer` assigns `_player`; backend and subtitle-manager replacements assign instance members | `pages/PlayerPage.js:985`, `player/core/JellyfinPlayer.js:627, 1678` | patchPlayer observes assignments before playback starts |
-| bitmap subtitle switches use `_currentPlayOptions`, audio/subtitle indexes, position ticks and restart events | `player/core/JellyfinPlayer.js:2454-2577` | patchPlayer restarts bitmap enable/disable independently of the general burn-in setting |
-| playback catches errors from `_getPlaybackInfo` and backend `play`; restart flags suppress the catch | `player/core/JellyfinPlayer.js:1523, 2046, 3596` | patchPlayer clears flags for current failures and once the current PlaybackInfo is in, and preserves marked cancellations |
-| `_endNativeLoad` runs on replacement and stop; destruction calls stop; native fallback uses `_fallBackToHlsJs` | `patches/native-hls.patch`, `player/core/HtmlVideoPlayer.js:1812` | patchNative owns the load generation, abort signal, startup deadline, listeners and resume timers |
-| subtitle text fetches run inside `_fetchAndParseCues`; reselection clears the track and fetches again; the OSD notification accepts text | `player/core/SubtitleManager.js:232, 1301`, `player/osd/SyncPlayNotification.js:75` | patchPlayer reports current subtitle failures, a 200 web page and text that parses to no cues (`player/core/SubtitleParser.js:35`), with reselection instructions |
-| device name | `tizen/TizenAdapter.js:462` | installRequestRewrite |
-| keydown handler on `e.keyCode`, and the codes | `tizen/TizenAdapter.js:198, 200, 22-63` | installKeyShim |
-| other keydown and keyup capture listeners | `pages/PlayerPage.js:942`, `player/osd/OSDController.js:1997` | installKeyShim |
-| server scan only on the refresh button | `pages/LoginPage.js:570`, `api/ApiClient.js:3216, 3219` | hideUnsupported |
-| a `window.webOS.service` makes `discoverServers` ask `luna://org.litefin.app.service` for `discover` and take `{results: {id: {Id, Name, Address}}}` from `onSuccess`, 3 s after the first reply, then `cancel()` | `api/ApiClient.js:3007-3050, 3256-3270`, `LoginPage.js:1544-1560` | installNearby |
-| `hasBackgroundDiscoveryService` is true with a `window.webOS.service`, so the screen scans when it opens | `api/ApiClient.js:3187-3192`, `LoginPage.js:1490` | installNearby |
-| each scan empties `_discoveredServers` and the list, then refills it | `LoginPage.js:1517-1530` | installNearby |
-| `#server-list`, `#saved-server-list`, `#discovery-status`, `#refresh-discovery`, the `.login-section` that holds them; `ScanningNetwork` and `NoServersFound` | `LoginPage.js:130-145`, `locales/en-us.json` | installNearby |
-| the wake-up request at start with `subscribe: false` | `index.js:101` | installNearby |
-| `setActiveSection(name)` with no origin element focuses the section's first control; `#server-url` is also focused by timers on opening the screen, in `_goToServerSelection` and in the back handler; the click handler sets `readOnly = false` then `focus()`; `clearFocus()` | `ui/FocusManager.js:452, 488, 1074`, `pages/LoginPage.js:549, 647-650, 795, 914, 932, 1407` | holdServerFocus |
-| `#server-url`, `.connect-btn`, `.server-input-container`, `#server-error` and `.discovered-header` get a Wake server button and a status line; the first call with `Authorization` to a server reads `/System/WakeOnLanInfo` | `LoginPage.js:130-145`, `api/ApiClient.js` | installWake |
-| trailer button | `pages/DetailsPage.js:216, 541` | hideUnsupported |
-| speed row, menu navigation over `.track-option`; dropped only while the rate is pinned | `player/osd/SettingsMenu.js:79, 129, 161, 203` | dropSpeedRow |
-| rate write and read-back, pinned to 1 without the engine's video, when `has("playbackRate")` is false (an older bridge without the name counts on `has("video")`), or after a rate that has no effect; steps, setPlaybackRate (absent while pinned, so SpeedToSync seeks) and the rate that plays, with a SyncPlay nudge not counted as the chosen speed, are in patches/playback-speed.patch | `player/core/HtmlVideoPlayer.js:1009`, `player/osd/PlaybackSpeedMenu.js:20`, `core/syncplay/SyncPlayPlaybackCore.js:275` | pinPlaybackRate |
-| hls.js config and `isSupported` | `player/core/HtmlVideoPlayer.js:256, 371-379` | seedSettings |
-| Wake-on-LAN startup, timeout, extended wait | `api/AuthManager.js:286, 311, 442, 453`, `api/ApiClient.js:549, 560` | seedSettings |
-| update check preference | `utils/VersionChecker.js:92` | seedSettings |
-| exit confirmation preference, exit request | `core/App.js:600-618` | seedSettings |
-| locale files read by XHR, `responseText` parsed | `utils/i18n.js:34-60, 119` | installLocalePatch |
-| string keys: `WiiUSounds`, `WiiUSoundsDescription`, `LitefinTagline`, `AppDescription`, `DefaultTizenSans`, `LabelRemote*`, `Remote*ActionDescription`, `HeaderRemoteButtons`, `OsdColorButtonsReveal*`, `ControlsTabDescription`, `EnablePlayerCursor*` | `locales/en-us.json` | installLocalePatch |
-| settings rows found by their control ids (list in ROW_CONTROLS) and `.setting-item`, section titles by `data-i18n` | `pages/SettingsPage.js` (rows at 1401-1470, 3893-4057, 4384-4440, 4553-4638, 5555-5660, 5880-5905) | hideUnsupported |
-| color action options carried as `data-options` JSON, `sendWol` entry | `pages/SettingsPage.js:5498-5540`, `_renderDropdown` 8760 | hideUnsupported |
-| `.exit-btn` and `.offline-footer` on the offline page, hidden in every configuration | `pages/OfflinePage.js:56-58, 147` | hideUnsupported |
-| `.seerr-trailer-btn` (hidden only without the trailer resolver) | `pages/SeerrDetailsPage.js:93, 685` | hideUnsupported |
-| the live item is `TvChannel` with `getDurationTicks()` 0 and the element's duration Infinity; the OSD's `.osd-controls-right`, `.osd-btn` and `.osd-slider-row`; the seekbar is only focusable when `#osdPositionSlider` has a parent; OK on a control acts only through its `data-action` | `player/core/JellyfinPlayer.js:3435`, `player/core/HtmlVideoPlayer.js:224`, `player/osd/OSDController.js:2400, 2790` | installLive |
-| `Users/<id>/Views` answers, game libraries dropped | `components/Sidebar.js:1016, 1076`, `pages/HomePage.js:988` | installRequestRewrite |
-| `li.server-item.empty` written by the server list | `pages/LoginPage.js:1686, 1769` | installNearby |
-| the probe: `GET /System/Info/Public` through `fetch`, the same call the app makes on connect; its answer is public info with a string `Id` and `Version` and a `StartupWizardCompleted` boolean; the screen shows a failed probe in `#server-error` | `api/ApiClient.js:729`, `api/AuthManager.js:433, 468`, `pages/LoginPage.js:1037` | watchProbe |
-| the app marks focus with a `.focused` class (and `:focus` on native fields), and its theme sets `--jf-accent`, `--jf-accent-rgb`, `--jf-accent-dark-rgb` and `--jf-background` on `:root`; the focus look reads those | `ui/FocusManager.js:1001, 1009`, `ui/LayoutManager.js:575-610` | installFocusInk |
-| B on Home emits the exit request | `pages/HomePage.js:3237` | hideUnsupported |
-| storage writes and removals go through `Storage.prototype.setItem` and `removeItem`; `StorageService.flush` clears its pending sets after a failed call | `utils/StorageService.js:451-497` | installStorageRetry keeps refused entries, retries them until they go through and after any good write, and shows `#wiiu-unsaved` while they wait |
-| the SyncPlay group overlay exists while its menu is open | `core/syncplay/SyncPlayGroupMenu.js:186` | homeIsOnTop lets Back reach the menu |
-| root login Back passes through `_goBack`, with add-user navigation controlled separately | `pages/LoginPage.js:1360-1407` | patchLogin consumes root Back |
-| the profile includes MKV before the remux preference removes it; forced modes rebuild their own lists | `api/profiles/WebProfile.js:345`, `player/core/JellyfinPlayer.js:3746-3775` | patchDirectPlay adds MKV only when it remains in the incoming list |
-| the app's focus is a `.focused` class; the library header and `#library-scroll-container` | `pages/LibraryPage.js:129-131` | keepTabsInView |
-| focus moves drop a move within 125 ms of the last (`KEY_DEBOUNCE_MS`); keys reach the app from `document` keydown; `.login-section` is a centered column flex; channel and rewind keys only matter on `/player` | `ui/FocusManager.js:40, 311`, `tizen/TizenAdapter.js:198`, `pages/LoginPage.js:293`, `pages/PlayerPage.js:781-888` | keepFocusInView, wiiu-layout.css |
-| `.login-logo-container` holds the mark picture and the `h1.login-logo` name, in both sign-in modes | `pages/LoginPage.js:110, 283` | brandIn |
-| a light theme's `--jf-background` | `themes/classic-light.css:9` | the focus ink pass marks `html.wiiu-light-page`, which gives the lockup a dark backing |
-| `.sidebar-logo-svg` is Litefin's fin, `.sidebar-logo-img` the mark picture, `.logo-text` the name | `utils/Icons.js:23`, `components/Sidebar.js:61` | brandIn |
-| the keys `AboutLitefin`, `AppIsUpToDate`, `ConfirmAppExitMessage`, `ExitGame`, `LabelLogoSettings`, `SidebarLogoColor*`, `SidebarLogoSettingsDescription`, `WakeOnLanStartupDescription` say Litefin for the app | `locales/*.json` | patchLocale |
-| `<title>` and `Page.js` set the title to `<page> - Litefin` | `index.html`, `utils/Page.js:89` | brandTitle |
-| the details row hides a button with inline `display: none` or `.hidden`, and the focus manager skips those; the section is registered once and its cache is cleared when the row changes | `core/FocusManager.js`, `pages/DetailsPage.js` | fitDetails |
-| the More menu is built from an `options` list and chosen by `id` in one click chain (`wiiu-more-N` ids come from `patches/details-more.patch`) | `pages/DetailsPage.js` | fitDetails |
-| `_setupFavoriteButton` runs on each load and refresh of an item (`this._item`, the row is `this.$('#actions')`) and clears the `details-actions` focus cache once it has mounted the Favorite button | `pages/DetailsPage.js:749, 880, 3108, 6392, 6434` | patchShare puts the Share to Miiverse button in the row before it runs |
-| `focusElement(el)` on the manager `patches/focus-hook.patch` hands out sets the `.focused` look on any element, in a section or not; keys reach the app from `document` keydown | `ui/FocusManager.js:932`, `tizen/TizenAdapter.js:198` | the share dialog's focus, and its keys from a capture listener on `window` |
-| `.sidebar:not(.expanded):not(:hover) .item-text` is `display: none !important` | `styles/sidebar.css:730` | the Library flyout's labels |
-| the Library flyout is `#sidebar-sub-libraries`, opened by `_toggleFloatingLibraries`, which sets `top` from its parent's rect | `components/Sidebar.js` | placeFlyout |
+| Source | Contract and use |
+|---|---|
+| `core/App.js:1103`, `utils/StorageService.js:75-96,143,201-204` | seedSettings writes before init copies localStorage. Each saved user has one JSON object under `litefin:user_settings_<id>`. |
+| `utils/StorageService.js:480-535` | flush clears pending writes and removals after errors. installStorageRetry saves refused changes at the Storage prototype and shows the unsaved notice until they succeed. |
+| `utils/PlayerSettings.js:221,298,430,596,614-615,661,714,988-1007` | get reads the player: prefix for bitrate, ASS renderer, PGS mode, HLS container and buffers, background service and queue length. |
+| `utils/PlatformInfo.js:78-137,183-218,261-350`, `core/App.js:1126-1140` | Safari with the Wii U suffix has no Chrome version or TV or desktop bridge. It gets web, modern, version fallback 999 and WebAdapter. forceWebPlatform guards against other user agents. |
+| `ui/LayoutManager.js:394,1909,2060-2084` | An explicit display scale of 1 leaves the 1280 by 720 view at full size. The port applies uiScale to the page. |
+| `core/Router.js:86-118`, `pages/HomePage.js:465` | disableKeepAlive wins over the content-visibility test. Release pages on navigation. |
+| `ui/LayoutManager.js:366,441,486,2425`, `styles/home.css:282`, `styles/library.css:631`, `styles/base.css:1996` | Only TVs request card layers. Low VRAM mode also resets will-change. |
+| `core/App.js:1235-1248`, `ui/CompositorKeepAwake.js:62` | Keep CSS pruning on for the modern tier. Disable the TV compositor animation. |
+| `ui/LayoutManager.js:576`, `ui/HeroCarousel.js:192-195,2023` | Keep the carousel available. Low VRAM mode blocks baked slides even in the default immersive performance style without zoom. |
+| `pages/LibraryPage.js:1091,4974-4990,6463` | Open at the top. Disable full-page poster retention, loading all posters and prefetch. |
+| `core/PlayQueue.js:760-843,888-966`, `pages/DetailsPage.js:1181,7306-7410`, `api/ApiClient.js:2287` | Fetch details for ten episodes on either side. The queue can expand. adjacent.patch reads a cached season or requests basic fields for the two navigation buttons without filling the season cache. |
+| `player/core/JellyfinPlayer.js:502,591`, `api/ApiClient.js:4258,4373,4519` | Select html5 and disable the localhost background service. |
+| `utils/VersionChecker.js:19,96`, `core/App.js:1531,2061-2071`, `web/WebAdapter.js:540-548` | Disable the startup GitHub check. The exit preference controls confirmation. exit.patch calls the bridge after flush. |
+| `core/RemoteButtonManager.js:69`, `web/WebAdapter.js:37-62,175-179,352-439` | The window shim translates key codes before document keydown. gamepad.patch adds remote actions including the four colors. Seed red and green actions. |
+| `pages/PlayerPage.js:947-950,1174-1206`, `player/osd/OSDController.js:2592` | Player and OSD listeners handle channel, rewind and fast forward on the player route. |
+| `api/DeviceProfile.js:20-24`, `api/profiles/WebProfile.js:199,269-273,342-396,526-581,619,666,765-771` | patchProfile narrows WebProfile bitrate, direct containers, H.264 level and codec conditions. Video transcodes default to TS then fMP4. Native HLS puts TS first. |
+| `api/profiles/WebProfile.js:362,379`, `player/core/JellyfinPlayer.js:5035-5183,5202-5244` | Keep direct HLS. Add MKV only if the incoming list allows it after forced mode and remux choices. |
+| `api/profiles/BaseProfile.js:174-250` | Offer external text and server burn-in for bitmap subtitles. |
+| `api/ApiClient.js:2900,2991`, `api/AuthManager.js:709,1036,1148,1277,1665` | Rewrite DeviceProfile in PlaybackInfo and capabilities posts. |
+| `api/ApiClient.js:688-703,745-753,813-850`, `web/WebAdapter.js:519-531` | Rewrite JSON and the device name on fetch and XHR. The API timer covers fetch. guardedRequest also waits for the body and returns the same bytes. |
+| `api/ApiClient.js:1547`, `components/Sidebar.js:1238-1256`, `pages/DetailsPage.js:3684,3973,5723`, `core/App.js:2507` | Filter game libraries in Views and JellyEmu tags in mixed results. Hide Play Game and skip the emulator route. |
+| `core/Router.js:176,392,583,737`, `core/App.js:329-364,592-616,773-808,931,1023,2485-2507` | window.router receives constructors. installPageGuards watches _realInstance on the lazy proxies before init. Unwrap getCurrentPage for work on the mounted instance. |
+| `pages/LoginPage.js:2104-2197`, `api/ApiClient.js:1424-1447`, `api/AuthManager.js:1145` | Quick Connect initiates, polls and exchanges through fetch. Cancel clears the interval. patchLogin isolates requests and restores login on failure. Back lets a successful exchange finish. |
+| `pages/SearchPage.js:355-553`, `pages/Page.js:176-228` | patchSearch isolates query, provider, results and rendering per request. Use the page loading and focus methods for Retry. |
+| `pages/PlayerPage.js:82,1320`, `player/core/JellyfinPlayer.js:356,502,5550` | Observe _player, _backend and _subtitleManager assignments before use. |
+| `player/core/JellyfinPlayer.js:1766,2915,3362-3482` | A bitmap change restarts at the saved position with both stream indexes. Use the restart owner and guarded play helper so a replacement wins. |
+| `player/core/JellyfinPlayer.js:2013,2571,2674-2705` | Preserve cancellation. Clear restart flags for current failures so PlaybackInfo and backend errors reach the caller. |
+| `player/core/SubtitleManager.js:354-437,1423,1802`, `player/core/SubtitleParser.js:35`, `player/osd/SyncPlayNotification.js:75` | Report failed text downloads, HTML and empty parses. Reselecting the track fetches cues again. |
+| `pages/LoginPage.js:128-183,333-388,655,1616-1678,1931,2017` | Both server forms have #server-list, #saved-server-list, #discovery-status and #refresh-discovery. Each scan clears the list. Preserve recent answers and replace li.server-item.empty text. Hide manual scan without discovery. clear-servers.patch has #clear-saved-servers ask first. |
+| `api/ApiClient.js:4043-4108,4353-4367,4393,4475-4482`, `index.js:101-109` | nearby.patch removes the SDK import in `webos/WebOSAdapter.js:13` so it cannot replace the bridge. It admits the Wii U service for auto-scan and refresh. installNearby answers discover with results indexed by id, each with Id, Name and Address. Cancel follows the first answer by 3 s. Startup warmup is webOS only. |
+| `api/ApiClient.js:4208-4219,4412`, `api/AuthManager.js:353-356,431,774-833` | Gate wake on startup, timeout, extended wait and scan. installWake learns /System/WakeOnLanInfo on the first authorized request and supplies the service call. |
+| `pages/LoginPage.js:128-173,333-378`, `styles/modern/server.css:54-125` | Add Wake beside Connect in its button wrapper and beside Refresh in the discovery header. Display status near #server-error. |
+| `pages/LoginPage.js:609-614,733-742,848-883,1009-1028,1481-1538`, `ui/FocusManager.js:473,509,1115` | holdServerFocus clears automatic first focus and skips focusElement calls on the read-only address, unless a key is being handled. Clicking clears readOnly. Consume root Back in _goBack and allow add-user navigation. |
+| `api/AuthManager.js:794-798`, `core/App.js:1748-1830` | A failed public info request emits api:offline and App goes to /offline. connect.patch suppresses it in connectToServer so the address form shows the error. |
+| `components/EpgGrid.js:508-557` | A row pans by drawing its programs again. guide.patch puts the focused program element back into the new row. |
+| `api/ApiClient.js:1341,1376`, `api/AuthManager.js:751,798`, `pages/LoginPage.js:1145` | watchProbe checks the public system info response for Id, Version and StartupWizardCompleted. Show errors in #server-error. |
+| `pages/DetailsPage.js:273,693,4000,7283`, `pages/SeerrDetailsPage.js:137,622,781`, `components/TrailerPlayer.js:622,754` | Hide both trailer controls without the resolver. Otherwise use internal_iframe and the YT.Player stand-in. |
+| `player/osd/SettingsMenu.js:79,99-101,139,171,221`, `player/osd/PlaybackSpeedMenu.js:28-47` | Remove the speed row while pinned so .track-option navigation has no dead step. Offer 0.5 through 2 otherwise. |
+| `player/core/HtmlVideoPlayer.js:1712`, `player/core/JellyfinPlayer.js:4042`, `core/syncplay/SyncPlayPlaybackCore.js:275` | Read the applied rate without counting SyncPlay nudges. Pin to 1 without rate support or after an ineffective change. Hiding setPlaybackRate lets SyncPlay seek. |
+| `utils/i18n.js:35-63,124-181,201-230`, `locales/en-us.json` | locale.patch passes the hydrated dictionary for each language and fallback to patchLocale. Replace TV labels, color actions, remote descriptions, tagline, discovery, sounds and app name strings. |
+| `pages/settings/SettingsPage.js:396-416,1081-1098`, `pages/settings/tabs/ControlsTab.js:38,114-184` | Find .setting-item by control ID, section titles by data-i18n and dropdown options in data-options. Filter sendWol and anchor Sounds at HeaderRemoteButtons. |
+| `pages/settings/tabs/DisplayTab.js:158-183,355-383,655-668`, `SidebarTab.js:109,150-152`, `PerformanceTab.js:214-306` in the same folder | Hide scale, clock format, logo color and forced memory preferences. Keep browser and server time, with the server offset. Only TV platforms have OS drivers (`utils/TimeManager.js:454-530`). |
+| `pages/settings/tabs/PlayerTab.js:106-159,252-290,357-391,424-521`, `SubtitlesTab.js:248-314`, `OsdTab.js:190-231` in the same folder | Hide backend, codec, renderer, HDR, service and trailer controls. Limit resolution and audio channel choices. |
+| `pages/settings/tabs/DebugTab.js:107-116`, `AboutTab.js:202-224`, `PluginsTab.js:56-91`, `pages/settings/modals/AboutModals.js:37,64,181` | Hide ExoPlayer and Movi logs, updates and external browser buttons. Keep local QR codes and compatible server plugins. |
+| `pages/OfflinePage.js:58-59,165`, `pages/HomePage.js:5576-5581`, `core/syncplay/SyncPlayGroupMenu.js:186` | Hide .exit-btn and .offline-footer. Consume Home Back only when Home is on top so SyncPlay can close. |
+| `player/core/JellyfinPlayer.js:4482`, `player/core/HtmlVideoPlayer.js:415`, `player/osd/OSDController.js:642-702,3637,3835-3844` | Live TvChannel has zero ticks and infinite duration. Remove the slider from navigation and put the badge among right controls. OK needs data-action. Hide fullscreen and keep volume. |
+| `ui/FocusManager.js:41,314,464,614-619,961,1042`, `ui/LayoutManager.js:1061-1077,1239`, `themes/classic-light.css:9` | Focus uses .focused and native :focus. Read accent and background colors for focus ink and light pages. Space moves past the 125 ms debounce. |
+| `pages/LibraryPage.js:158`, `components/Sidebar.js:166,1306-1406` | Keep tabs in view above #library-scroll-container. Place #sidebar-sub-libraries after _toggleFloatingLibraries sets top. |
+| `pages/LoginPage.js:119,318`, `components/Sidebar.js:73`, `utils/Icons.js:23`, `index.html:118`, `pages/Page.js:108` | Replace the login picture and heading, sidebar SVG, image and name. Update the initial and per-page titles. |
+| `pages/DetailsPage.js:250-293,1276,6372,6971,7292,7398`, `ui/FocusManager.js:614-619` | fitDetails hides actions inline and invalidates focus. details-more.patch adds wiiu-more-N choices and handles them by id. The row filter and wiiu-layout.css skip .mobile-action-break. |
+| `pages/DetailsPage.js:974,1174,3705`, `ui/FocusManager.js:961` | patchShare inserts Share before _setupFavoriteButton updates the row. focus-hook.patch exposes focusElement for the dialog. Capture its keys before WebAdapter. |
 
-If Litefin changes the shape of the device profile, `patchProfile` is the one place to fix.
+## Native HLS
 
-## patches/native-hls.patch
-
-`fetch.sh` applies it to Litefin's source with the other patches, so it has to apply cleanly at the
-pin. It asks `installHlsChoice` in the overrides which player takes each HLS stream.
-
-| What it relies on | Where | Used for |
-|---|---|---|
-| `play` picks `_playWithHlsJs` or `_playNative` from `_shouldUseHlsJs` | `player/core/HtmlVideoPlayer.js:235-239, 251` | the choice |
-| `_checkNativeHlsSupport` asks `canPlayType` for both HLS types | `player/core/HtmlVideoPlayer.js:355` | the engine says it plays HLS |
-| `_playNative` sets `video.src` to the master, seeks to the resume point at `canplay`, rejects on `error` | `player/core/HtmlVideoPlayer.js:564, 603, 714, 732` | native HLS and its resume |
-| `hls.js` `startPosition` from `playerStartPositionTicks` | `player/core/HtmlVideoPlayer.js:372` | the fallback starts where native got to |
-| backend `setAudioStreamIndex` fires `audiotrackswitchfailed` with no `audioTracks` | `player/core/HtmlVideoPlayer.js:1313, 1346` | no restart for the track the server already chose |
-| `_onError` forwards the element's errors | `player/core/HtmlVideoPlayer.js:1595` | errors that go to hls.js instead |
-| an audio change in Transcode, DirectStream or Remux restarts at the current position with the new `AudioStreamIndex` | `player/core/JellyfinPlayer.js:2337-2396` | track changes on native HLS |
-| text subtitles fetched and drawn by SubtitleManager, burned-in ones by a restart | `player/core/SubtitleManager.js:740`, `player/core/JellyfinPlayer.js:2577` | subtitles on native HLS |
+| Source | Contract and use |
+|---|---|
+| `player/core/MediaHelper.js:161-239`, `player/core/HtmlVideoPlayer.js:387,439-481,645` | Use isHls as well as the manifest extension. native-hls.patch marks static HLS direct play and consults installHlsChoice and canPlayType before hls.js. |
+| `player/core/HtmlVideoPlayer.js:262-272,1177-1219,1523,1866-1915,2943-2959` | patchNative owns video.src, canplay, error and deadline handling. Litefin checks the resume seek. _endPlaybackSession cancels the pending load on replacement, stop or destruction. |
+| `player/core/HtmlVideoPlayer.js:667-719,968-991,1070,2670-2718` | Use hls.js for custom proxy headers. A native failure hands the position in ticks to _playWithHlsJs. Leave its start watchdog, retries and decoder recovery intact. Suppress duplicate element errors during native startup. |
+| `player/core/HtmlVideoPlayer.js:2141,2231`, `player/core/JellyfinPlayer.js:3130-3308,3362-3482`, `player/core/SubtitleManager.js:1423` | Ignore initial native audio selection. A server track change restarts the stream. Draw text cues separately and restart for burn-in. |
 
 ## wiiu-layout.css
 
-Every rule is under `html.wiiu`, a class the script puts on the root element, so it outranks
-Litefin's own rules.
+The script marks the root with `html.wiiu`. The layout checks cover classic pages and modern login.
 
-| What it relies on | Where | Used for |
-|---|---|---|
-| `#sidebar-container` fixed, `left`, `width: var(--sidebar-width-collapsed, 100px)` | `styles/layout.css:305` | sidebar sits in from the edge |
-| `#page-container` absolute, `left: var(--sidebar-width-collapsed, 100px)`, flex column | `styles/layout.css:323` | the safe area |
-| `#page-container .page` is 100% wide and high | `styles/layout.css:337` | pages follow the container, not `100vh` |
-| `body.no-sidebar #page-container { left: 0 }` | `styles/layout.css:351` | sign-in and server screens |
-| `body.player-active #page-container` | `styles/base.css:846` | the player stays full-bleed |
-| `html.player-active`, `body.no-sidebar` classes | set by the app's page code | player and sign-in screens |
-| `.global-clock` fixed top right | `styles/layout.css:161` | hidden |
-| `.login-header` (30vw, 80px padding) under `html[data-layout-login="modern"]` | `styles/modern/core.css:31` | brand column |
-| `.login-section` (flex 1, 40px 80px padding) under the same attribute | `styles/modern/core.css:81` | form column |
-| `.login-actions .btn` (min-width 250px, margin 0 12px, height 70px) | `styles/login.css:161` | three buttons in a row |
-| `.osd-header` and `.osd-bottom` padding in em | `styles/player-osd.css:156, 334` | player bars in the safe area |
-| `.details-title` (3.5rem, max-width 60%) and `.details-original-title` | `styles/details.css:498, 508` | long titles |
-| `.details-actions` buttons (`.play-btn`, `.resume-btn`, `.btn-icon` with `.reset-btn`, `.shuffle-btn`, `.prev-episode-btn`, `.next-episode-btn`, `.audio-btn`, `.subtitle-btn`, `.watched-btn`, `.favorite-btn`, `.more-btn`) and the `.action-btn-tooltip-bar` under the focused one | `pages/DetailsPage.js:193-238`, `styles/details.css:732, 838, 880` | one row, sized by `--wiiu-btn` and `--wiiu-gap` |
-| `.details-main-split` side padding | `styles/details.css` | the row's width |
-| `.hero-poster` (420px wide, padding-bottom 630px), `.landscape` (236px), `.square` (420px) | `styles/details.css:251, 266, 270` | the poster fits the first screen |
-| `.count-indicator`, `.content-subtitle`, `.setting-description`, `.search-empty p`, `.server-item.empty`, `.card-subtitle` | `pages/LibraryPage.js`, `pages/SettingsPage.js`, `pages/SearchPage.js`, `styles/home.css:317`, `styles/library.css:553` | the 16.5 px text floor |
-| `.tab-btn`, `.control-btn`, `.settings-menu-btn`, `.btn-icon`, `.osd-btn`, `.alpha-btn`, `.setting-action-btn`, `.playback-info-close` | `styles/library.css:80, 174, 1131`, `styles/settings.css:52`, `styles/player-osd.css:417, 1414` | the 66 px control floor |
-| `.card-title` nowrap and the focused card's `marquee-active` span animation | `styles/components.css:1899-1930`, `styles/home.css:302`, `styles/library.css:547` | two-line titles |
-| `.row-items` (overflow hidden, holds `.row-items-track`) | `components/VirtualCardRow.js` | room for the focused card |
-| `data-layout="classic"` on `<html>` in `index.html`, and `data-layout-login="modern"` from Litefin's layout settings | `index.html`, `styles/modern/core.css` | only these layouts are checked |
-
-Layout settings in Litefin's own settings that change `data-layout` or the other layout
-attributes are not checked.
+| Source | Contract and use |
+|---|---|
+| `index.html:2`, `styles/layout.css:276,494,512,526,540` | Inset the fixed sidebar and absolute page container. Pages fill it. Reset the left inset without the sidebar and hide the fixed clock. |
+| `core/App.js:1658-1669`, `pages/PlayerPage.js:372-373,6315`, `styles/base.css:901` | no-sidebar and player-active distinguish sign-in from full-screen playback. |
+| `styles/modern/core.css:31,81`, `styles/login.css:197,281`, `styles/modern/server.css:54-125` | Divide the brand and form columns. Fit login actions and the Connect, Wake and Proxy Headers row. |
+| `styles/player-osd.css:167,357,562,1746` | Inset header and bottom controls. Size OSD buttons and the playback info close button. |
+| `styles/details.css:180,349-372,604,614` | Allow for split padding, portrait, landscape and square posters, long titles and original titles. |
+| `pages/DetailsPage.js:250-293`, `styles/details.css:820,851,863,941` | Size the action row with --wiiu-btn and --wiiu-gap. Move the tooltip bar with its button. |
+| `styles/library.css:249,615`, `styles/settings.css:238,309`, `styles/home.css:435`, `pages/LoginPage.js:1931,2017`, `pages/SearchPage.js:355-553` | Keep counts, subtitles, descriptions and empty messages at least 16.5 px. |
+| `styles/library.css:104,198,1234`, `styles/settings.css:74`, `styles/player-osd.css:562,1746` | Keep tab, control, alphabet, settings, icon and player targets at least 66 px. |
+| `styles/components.css:2070-2079`, `styles/home.css:422`, `styles/library.css:608`, `components/VirtualCardRow.js:542` | Allow two title lines instead of a marquee. Leave room for focused cards around .row-items-track. |
+| `styles/sidebar.css:956-968`, `components/Sidebar.js:166` | The collapsed label rule excludes the library flyout. Keep its labels visible. |
 
 ## test/
 
@@ -168,8 +121,8 @@ A new section of `overrides.test.mjs` goes inside `if (mine('name'))` and takes 
 for the engine's native HLS in place of the `<video>` element, and checks the rows of
 native-hls.patch: native HLS takes the master, the resume seek, an audio change, and hls.js after a
 native load fails, after native fails while playing, with the switch off and with no HLS in
-`canPlayType`. It reaches the player through `window.router.getCurrentPage()._player`
-(`core/Router.js:206, 411`, `pages/PlayerPage.js:985`) and hls.js through its `_backend._hlsPlayer`.
+`canPlayType`. It reaches the player through `window.router.getCurrentPage()._realInstance._player`
+(`core/Router.js:392,737`, `pages/PlayerPage.js:1320`) and hls.js through its `_backend._hlsPlayer`.
 
 `test/share.test.mjs` puts a stand-in for the engine's `window.wiiu.community` (`fakeCommunity` in
 `native-stand-in.mjs`) in front of the page and checks the Share to Miiverse button and its dialog:

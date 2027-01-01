@@ -9,9 +9,7 @@
 // <dir>/<screen>-<tv|gamepad>-<tag>.png.
 import { onPageError, reportAllowedErrors } from './page-errors.mjs';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
-import http from 'node:http';
-import net from 'node:net';
+import { startPageServer } from './page-server.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start as startMock, setPublicInfoMode } from './mock-jellyfin.mjs';
@@ -36,34 +34,10 @@ function check(name, ok, detail) {
     }
 }
 
-const freePort = () =>
-    new Promise((resolve) => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => {
-            const port = s.address().port;
-            s.close(() => resolve(port));
-        });
-    });
-
 setPublicInfoMode('ok');
 const mock = await startMock(0);
 const mockUrl = 'http://127.0.0.1:' + mock.address().port;
-const pagePort = await freePort();
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(pagePort), '--host', '127.0.0.1'], { stdio: 'ignore' });
-const pageUrl = 'http://127.0.0.1:' + pagePort + '/';
-for (let i = 0; i < 50; i++) {
-    const up = await new Promise((resolve) => {
-        const req = http.get(pageUrl, (res) => {
-            res.resume();
-            resolve(res.statusCode === 200);
-        });
-        req.on('error', () => resolve(false));
-        req.setTimeout(2000, () => req.destroy());
-    });
-    if (up) {
-        break;
-    }
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url: pageUrl } = await startPageServer(dist);
 
 const browser = await webkit.launch();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -71,13 +45,15 @@ const renderDir = process.env.RENDER_DIR || '';
 const tag = process.env.RENDER_TAG || 'after';
 
 // What a focused control looks like, from computed style: the box, its fill and text, and whatever is
-// drawn outside the box.
+// drawn outside the box. Some controls fade to the focus color, so it's read once their transitions end.
 const look = (page, sel, opts) =>
-    page.evaluate(([sel, opts]) => {
+    page.evaluate(async ([sel, opts]) => {
         const el = document.querySelector(sel);
         if (!el) {
             return null;
         }
+        getComputedStyle(el).backgroundColor;
+        await Promise.all(el.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {})));
         const c = getComputedStyle(el);
         const r = el.getBoundingClientRect();
         const probe = document.createElement('i');

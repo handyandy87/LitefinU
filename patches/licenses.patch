@@ -1,0 +1,20 @@
+--- a/webpack.config.cjs
++++ b/webpack.config.cjs
+@@ -301,6 +301,17 @@
+         { from: 'src/logger.js', to: 'js/logger.js' },
+         // Copy early DOM and ES2015 polyfills script for all builds
+         { from: 'src/early-polyfills.js', to: 'js/early-polyfills.js' },
++        // Keep the package notices alongside the minified web client. core-js comes in through libpgs.
++        ...['@jellyfin/libass-wasm', 'assjs', 'core-js', 'hls.js', 'libjass', 'libpgs', 'screenfull'].map(name => ({
++            from: 'node_modules/' + name + (name === 'screenfull' ? '/license' : '/LICENSE'),
++            to: 'licenses/' + name.split('/').pop() + '.txt'
++        })),
++        // The notices of the libraries inside the libass WebAssembly file.
++        {
++            from: 'node_modules/@jellyfin/libass-wasm/dist/js/COPYRIGHT',
++            to: 'licenses/libass-wasm-COPYRIGHT.txt',
++            toType: 'file'
++        },
+         // Copy libpgs web worker file
+         { from: 'node_modules/libpgs/dist/libpgs.worker.js', to: 'js/libpgs.worker.js' }
+     ];

@@ -33,6 +33,8 @@ class TrailerService {
 public:
     TrailerService(std::string folder, std::string caFile, std::string userAgent);
     ~TrailerService();
+    // Asks the worker to finish without waiting for it, so it's done by the time the destructor is.
+    void stop();
 
     // False when the worker thread didn't start, so no request would ever be answered.
     bool running() const { return m_started; }
@@ -74,5 +76,5 @@ private:
     bool m_started { false };
 };
 
-// LITEFINU_TRAILERS: on unless it is 0 or off.
+// LITEFINU_TRAILERS: on unless it is 0, off, false or no, in any case.
 bool trailersOn();

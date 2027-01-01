@@ -1,0 +1,8 @@
+--- a/src/utils/i18n.js
++++ b/src/utils/i18n.js
+@@ -179,4 +179,5 @@
+         }
+
++        window.__wiiuOverrides?.patchLocale?.(dict);
+         return dict;
+     }

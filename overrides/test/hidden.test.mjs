@@ -5,8 +5,7 @@
 //   PLAYWRIGHT_DIR=<dir with node_modules/playwright-core> node hidden.test.mjs [dist dir]
 import { onPageError, reportAllowedErrors } from './page-errors.mjs';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
-import net from 'node:net';
+import { startPageServer } from './page-server.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,27 +29,7 @@ function check(name, ok, detail) {
     }
 }
 
-const freePort = () =>
-    new Promise((resolve) => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => {
-            const port = s.address().port;
-            s.close(() => resolve(port));
-        });
-    });
-
-const pagePort = await freePort();
-const serve = spawn('python3', [path.join(here, '..', 'serve.py'), '--dist', dist, '--port', String(pagePort), '--host', '127.0.0.1'], { stdio: 'ignore' });
-const pageUrl = 'http://127.0.0.1:' + pagePort + '/';
-for (let i = 0; i < 50; i++) {
-    try {
-        const res = await fetch(pageUrl);
-        await res.arrayBuffer();
-        if (res.ok) {
-            break;
-        }
-    } catch (e) {}
-    await new Promise((r) => setTimeout(r, 200));
-}
+const { serve, url: pageUrl } = await startPageServer(dist);
 
 const browser = await webkit.launch();
 try {

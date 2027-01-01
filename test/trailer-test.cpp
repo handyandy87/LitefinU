@@ -364,6 +364,19 @@ int main()
             for (auto& path : written)
                 unlink(path.c_str());
             rmdir(blocked.c_str());
+
+            // What a run that lost power leaves goes, and nothing else does.
+            written.clear();
+            Trailer::writeFiles(pair, folder, written);
+            std::string other = std::string(folder) + "/trailer-notes.m3u8";
+            std::ofstream(other) << "x";
+            Trailer::removeLeftovers(folder);
+            bool gone = written.size() == 3;
+            for (auto& path : written)
+                gone = gone && access(path.c_str(), F_OK);
+            check("an earlier run's playlists are removed", gone);
+            check("a file with another name stays", !access(other.c_str(), F_OK));
+            unlink(other.c_str());
             rmdir(folder);
         }
     }
@@ -384,12 +397,24 @@ int main()
         check("the next resolve after a cancel runs through", result.kind == Trailer::Result::Kind::Play && walk.http.playerCalls() == 1, walk.log());
     }
 
-    check("a watch url's id", Trailer::videoIdOf("https://www.youtube.com/watch?v=aaaaaaaaaaa&t=1") == "aaaaaaaaaaa");
-    check("a youtu.be url's id", Trailer::videoIdOf("https://youtu.be/A-b_c1234XY?si=x") == "A-b_c1234XY");
-    check("an embed url's id", Trailer::videoIdOf("https://www.youtube.com/embed/aaaaaaaaaaa") == "aaaaaaaaaaa");
-    check("a bare id", Trailer::videoIdOf("aaaaaaaaaaa") == "aaaaaaaaaaa");
-    check("a short id is none", Trailer::videoIdOf("https://www.youtube.com/watch?v=short").empty());
-    check("a vimeo url is none", Trailer::videoIdOf("https://vimeo.com/12345").empty());
+    {
+        // A step from the last rung is canceled, which leaves the resolver past the end of its ladder.
+        Walk walk;
+        walk.http.players["101"] = { answer("visionos-ok.json") };
+        walk.http.players["3"] = { answer("android-ok.json") };
+        bool abort = false;
+        walk.resolver.setAbort([&] { return abort; });
+        walk.resolver.resolve("madeupid001");
+        walk.resolver.step("test");
+        auto result = walk.resolver.step("test");
+        check("two steps down is the last pair", result.rung.name == "134+140" && result.client == "VISIONOS", walk.log());
+        abort = true;
+        result = walk.resolver.step("test");
+        check("a canceled step says so", result.why == "canceled", walk.log());
+        abort = false;
+        result = walk.resolver.step("test");
+        check("the step after it asks the next client", result.kind == Trailer::Result::Kind::Play && result.client == "ANDROID", walk.log());
+    }
 
     printf(failures ? "%d failed\n" : "all passed\n", failures);
     return failures ? 1 : 0;

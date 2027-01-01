@@ -4,10 +4,12 @@
 #include "Json.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
+#include <dirent.h>
+#include <unistd.h>
 
 namespace Trailer {
 
@@ -392,7 +394,7 @@ void Resolver::mintVisitor()
     log("trailer: visitor id " + std::string(m_visitor.empty() ? "none" : "minted") + ", guide answered " + std::to_string(reply.status));
 }
 
-bool Resolver::ask(const Client& client, Answer& answer, int& status)
+bool Resolver::ask(const Client& client, Answer& answer)
 {
     std::string body = context(client.name, client.version, m_visitor);
     body += ",\"videoId\":";
@@ -401,7 +403,6 @@ bool Resolver::ask(const Client& client, Answer& answer, int& status)
     Reply reply = m_http.post(url("player"), headers(client.id, client.version, true), body);
     if (reply.status == 400)
         reply = m_http.post(url("player"), headers(client.id, client.version, false), body);
-    status = reply.status;
     bool parsed = reply.ok() && parsePlayer(reply.body, m_clock(), answer);
     log("trailer: " + std::string(client.name) + " " + client.version + " visitor=" + (m_visitor.empty() ? "no" : "yes")
         + " answered " + std::to_string(reply.status)
@@ -463,8 +464,7 @@ Result Resolver::walk(Result::Kind none)
             return canceled();
         const Client& client = clients()[m_client];
         Answer answer;
-        int status = 0;
-        if (!ask(client, answer, status))
+        if (!ask(client, answer))
             continue;
         if (aborted())
             return canceled();
@@ -497,8 +497,6 @@ Result Resolver::walk(Result::Kind none)
         m_rung = 0;
         if (!m_ladder.empty() && settle())
             return current();
-        if (aborted())
-            return canceled();
         if (aborted())
             return canceled();
         log("trailer: nothing from " + std::string(client.name) + " the console plays");
@@ -543,7 +541,7 @@ bool Resolver::refreshDue() const
 
 Result Resolver::step(const std::string& why)
 {
-    if (m_client >= clients().size() || m_ladder.empty())
+    if (m_client >= clients().size() || m_rung >= m_ladder.size())
         return walk(Result::Kind::Failed);
     log("trailer: itag " + m_ladder[m_rung].name + " didn't start (" + why + "), stepping down");
     if (refreshDue())
@@ -558,15 +556,14 @@ Result Resolver::step(const std::string& why)
 
 Result Resolver::refresh()
 {
-    if (m_client >= clients().size() || m_ladder.empty())
+    if (m_client >= clients().size() || m_rung >= m_ladder.size())
         return walk(Result::Kind::Failed);
     std::string name = m_ladder[m_rung].name;
     size_t was = m_rung;
     const Client& client = clients()[m_client];
     log("trailer: refresh " + m_videoId + " itag " + name + " from " + client.name);
     Answer answer;
-    int status = 0;
-    if (!ask(client, answer, status) || verdict(answer) != Verdict::Playable) {
+    if (!ask(client, answer) || verdict(answer) != Verdict::Playable) {
         ++m_client;
         return walk(Result::Kind::Failed);
     }
@@ -629,22 +626,21 @@ bool writeFiles(const PageAnswer& answer, const std::string& folder, std::vector
     return all;
 }
 
-std::string videoIdOf(const std::string& text)
+void removeLeftovers(const std::string& folder)
 {
-    auto valid = [](const std::string& id) {
-        return id.size() == 11 && std::all_of(id.begin(), id.end(), [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_'; });
-    };
-    if (valid(text))
-        return text;
-    for (const char* mark : { "?v=", "&v=", "youtu.be/", "/embed/", "/shorts/", "/v/" }) {
-        size_t at = text.find(mark);
-        if (at == std::string::npos)
-            continue;
-        std::string id = text.substr(at + strlen(mark), 11);
-        if (valid(id))
-            return id;
+    DIR* open = opendir(folder.c_str());
+    if (!open)
+        return;
+    std::vector<std::string> names;
+    while (dirent* entry = readdir(open)) {
+        std::string name = entry->d_name;
+        if (name.size() > 13 && !name.compare(0, 8, "trailer-") && isdigit(static_cast<unsigned char>(name[8]))
+            && !name.compare(name.size() - 5, 5, ".m3u8"))
+            names.push_back(name);
     }
-    return { };
+    closedir(open);
+    for (auto& name : names)
+        unlink((folder + "/" + name).c_str());
 }
 
 } // namespace Trailer

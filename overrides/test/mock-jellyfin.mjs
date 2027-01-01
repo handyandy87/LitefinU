@@ -595,6 +595,8 @@ export function start(port) {
         req.on('data', (c) => chunks.push(c));
         req.on('end', () => answer(req, res, url, cors, Buffer.concat(chunks).toString()));
     });
+    // Longer than any test: WebKit reports a failed request when it reuses a connection the server is closing.
+    server.keepAliveTimeout = 300000;
     return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
 

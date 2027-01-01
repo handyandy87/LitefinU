@@ -1,0 +1,12 @@
+--- a/src/api/AuthManager.js
++++ b/src/api/AuthManager.js
+@@ -794,7 +794,8 @@
+                 const probeOptions =
+                     enableWol && wolMac
+                         ? { timeout: currentTimeout, suppressOfflineEvent: true, _isWolTimeoutRetry: true }
+-                        : { timeout: currentTimeout };
++                        : // LitefinU: the sign-in screen shows the error beside the address, not the offline page.
++                          { timeout: currentTimeout, suppressOfflineEvent: true };
+                 const info = await api.getPublicInfo(probeOptions);
+ 
+                 // Connection succeeded — immediately cancel any pending Wake-on-LAN retry cycles

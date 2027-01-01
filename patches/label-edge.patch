@@ -1,0 +1,17 @@
+--- a/src/pages/DetailsPage.js
++++ b/src/pages/DetailsPage.js
+@@ -796,10 +796,13 @@
+                     const btnCenterX = targetEl.offsetLeft + targetEl.offsetWidth / 2;
+                     const btnBottomY = targetEl.offsetTop + targetEl.offsetHeight;
+ 
+-                    tooltipBar.style.left = `${btnCenterX}px`;
+                     // Both styles hang from the focused button, so a wrapped second row gets its own label
+                     tooltipBar.style.top = `${btnBottomY}px`;
+                     tooltipText.textContent = text;
++                    // The label stays inside the row, so a long one under the first button clears the poster
++                    const half = tooltipBar.offsetWidth / 2;
++                    const inside = Math.min(btnCenterX, actionsContainer.clientWidth - half);
++                    tooltipBar.style.left = `${Math.max(half, inside)}px`;
+                     tooltipBar.classList.add('visible');
+                     return;
+                 }

@@ -1,0 +1,24 @@
+--- a/src/components/EpgGrid.js
++++ b/src/components/EpgGrid.js
+@@ -506,6 +506,8 @@
+      * @param {number} rowIndex - Channel row index
+      */
+     _renderProgramsInRow(channelId, rowEl, rowIndex) {
++        // LitefinU: a pan of more than 400px draws the row again under the focused program.
++        const kept = this._focusedEl?.parentNode === rowEl ? this._focusedEl : null;
+         rowEl.innerHTML = '';
+ 
+         const programs = this.programsMap.get(channelId) || [];
+@@ -554,6 +556,12 @@
+ 
+             rowEl.appendChild(progEl);
+         });
++
++        // Put the focused cell back in place of its copy, so the highlight stays on it.
++        if (kept && programs.some((program) => program.Id === kept.dataset.programId)) {
++            rowEl.querySelector(`[data-program-id="${kept.dataset.programId}"]`)?.remove();
++            rowEl.appendChild(kept);
++        }
+     }
+ 
+     /**

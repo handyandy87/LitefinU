@@ -89,13 +89,14 @@ double nowMs()
 
 // What shows in place of the page when it doesn't load, under headline. With the network link down
 // it says so.
-std::string errorPage(const std::string& url, const std::string& error, bool linkDown, const char* headline)
+std::string errorPage(const std::string& url, const std::string& error, bool linkDown, const char* headline, bool leave)
 {
     Present::ErrorPageOptions options;
     options.app = APP_NAME;
     options.address = Present::forLog(url);
     options.reason = error;
     options.headline = headline;
+    options.leave = leave;
     options.noNetwork = linkDown;
     options.background = "#101010";
     options.text = "#eeeeee";
@@ -403,6 +404,8 @@ void Session::run()
         Biscotti::Log::info("playback: HLS through %s", nativeHls() ? "the engine's player, LITEFINU_NATIVE_HLS=off for hls.js" : "hls.js, LITEFINU_NATIVE_HLS is off");
         loadStart(tab.view());
         loop();
+        if (m_trailers)
+            m_trailers->stop();
         m_tab = nullptr;
     }
     // The main thread took the players' pictures off the screen before it asked this thread to
@@ -664,7 +667,7 @@ void Session::showError(const std::string& url, const std::string& error, const 
     bool linkDown = !Biscotti::linkUp();
     Biscotti::Log::info("load: error page%s", linkDown ? ", no network" : "");
     m_ownLoads.own(nowMs());
-    m_tab->view().loadErrorPage(errorPage(url, error, linkDown, headline), url);
+    m_tab->view().loadErrorPage(errorPage(url, error, linkDown, headline, !m_startFromFile && Present::flag("LITEFINU_BRIDGE", true)), url);
 }
 
 // The heap as malloc sees it: what's in use now and the most since start, and what's free in what it
@@ -690,14 +693,7 @@ bool gamePadMirrors()
     return Present::flag("LITEFINU_GAMEPAD", true);
 }
 
-// WEBKIT_CURL_VERBOSE=1 sends curl's account of each request to the system log, a JSC_ name sets
-// one of JavaScriptCore's options, LITEFINU_GAMEPAD picks what the GamePad shows, LITEFINU_UI_SCALE
-// makes the page larger, LITEFINU_OVERRIDES=off leaves the overrides out, LITEFINU_BRIDGE=off keeps
-// window.wiiu off the page, LITEFINU_DISCOVERY=0 keeps the page from looking for servers on the
-// network, LITEFINU_WOL=0 keeps it from waking one, LITEFINU_FOREGROUND=off keeps HOME from hiding the page, LITEFINU_USER_AGENT=off sends
-// the engine's user agent as it is, LITEFINU_NATIVE_HLS=off plays HLS through hls.js,
-// LITEFINU_PLAY_WINDOW sets how long after a press a video may start and LITEFINU_BOOT_SOUND=0
-// skips the jingle. Each line goes in the log.
+// env.txt's NAME=value lines into the environment, each one logged.
 void readEnvironment()
 {
     wiiu_env_read((std::string(kDataDir) + "/env.txt").c_str());

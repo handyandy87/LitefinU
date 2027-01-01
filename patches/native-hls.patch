@@ -1,144 +1,50 @@
-diff --git a/src/player/core/HtmlVideoPlayer.js b/src/player/core/HtmlVideoPlayer.js
-index e0fae6f..3c3ac1f 100644
 --- a/src/player/core/HtmlVideoPlayer.js
 +++ b/src/player/core/HtmlVideoPlayer.js
-@@ -232,8 +232,12 @@ export class HtmlVideoPlayer {
-         this._destroyHlsPlayer();
- 
-         // Determine playback method
-+        this._endNativeLoad();
-+        this._nativeHls = false;
-         if (this._shouldUseHlsJs(options)) {
-             await this._playWithHlsJs(video, options);
-+        } else if (this._nativeHls) {
-+            await this._playNativeHls(video, options);
-         } else {
-             await this._playNative(video, options);
-         }
-@@ -266,6 +270,13 @@ export class HtmlVideoPlayer {
-         // Safari has native HLS support, but we might want HLS.js for better control
-         const hasNativeHls = this._checkNativeHlsSupport();
- 
-+        // LitefinU: the engine's own HLS player, unless the overrides pick hls.js.
-+        const wiiuHls = window.__wiiuOverrides && window.__wiiuOverrides.hls;
-+        if (wiiuHls) {
-+            this._nativeHls = wiiuHls.useNative(options.url, hasNativeHls);
-+            return !this._nativeHls;
-+        }
-+
-         // Prefer HLS.js on most platforms for better control
-         // But use native on Tizen where HLS.js might face strict CORS/CSP issues with Blob URLs
-         const isTizen = /Tizen/.test(navigator.userAgent);
-@@ -740,9 +751,66 @@ export class HtmlVideoPlayer {
-             video.addEventListener('loadedmetadata', onLoadedMetadata);
-             video.addEventListener('canplay', onCanPlay);
-             video.addEventListener('error', onError);
-+            this._nativeLoadListeners = () => {
-+                video.removeEventListener('loadedmetadata', onLoadedMetadata);
-+                video.removeEventListener('canplay', onCanPlay);
-+                video.removeEventListener('error', onError);
-+            };
-         });
-     }
- 
-+    /**
-+     * LitefinU: plays the HLS master through the engine's player, and through hls.js from the
-+     * same place when the engine's load fails.
-+     * @private
-+     */
-+    async _playNativeHls(video, options) {
-+        const wiiuHls = window.__wiiuOverrides.hls;
-+        this._nativeHlsStarting = true;
-+        wiiuHls.starting(options.url);
-+        try {
-+            await this._playNative(video, options);
-+        } catch (e) {
-+            wiiuHls.settled();
-+            this._nativeHlsStarting = false;
-+            wiiuHls.failed(options.url, video.error || e);
-+            await this._fallBackToHlsJs(video, options);
-+            return;
-+        }
-+        wiiuHls.settled();
-+        this._nativeHlsStarting = false;
-+        wiiuHls.played(options.url);
-+    }
-+
-+    /**
-+     * LitefinU: drops what a native HLS load left behind: its listeners on the shared video
-+     * element, its starting flag and the Still starting message.
-+     * @private
-+     */
-+    _endNativeLoad() {
-+        if (this._nativeLoadListeners) {
-+            this._nativeLoadListeners();
-+            this._nativeLoadListeners = null;
-+        }
-+        this._nativeHlsStarting = false;
-+        const wiiuHls = window.__wiiuOverrides && window.__wiiuOverrides.hls;
-+        if (wiiuHls) {
-+            wiiuHls.settled();
-+        }
-+    }
-+
-+    /**
-+     * LitefinU: hls.js in place of the engine's HLS player, on the same video element.
-+     * @private
-+     */
-+    async _fallBackToHlsJs(video, options) {
-+        this._nativeHls = false;
-+        video.removeAttribute('src');
-+        video.load();
-+        video.autoplay = false;
-+        await this._playWithHlsJs(video, options);
-+    }
-+
-     /**
-      * Check if player is actively seeking
-      * @returns {boolean} True if HTML5 video is seeking
-@@ -798,6 +866,7 @@ export class HtmlVideoPlayer {
-      * Stop playback
+@@ -261,4 +261,5 @@
       */
-     async stop() {
-+        this._endNativeLoad();
-         this._destroyHlsPlayer();
- 
-         const video = this._videoElement;
-@@ -1326,6 +1395,12 @@ export class HtmlVideoPlayer {
-             return;
-         }
- 
-+        // LitefinU: the server puts the chosen track in the stream the engine plays.
+     _endPlaybackSession() {
++        this._endNativeLoad?.();
+         this._loadToken++;
+         if (this._abortPendingLoad) {
+@@ -439,5 +440,11 @@
+
+         // Determine playback method
+-        if (this._shouldUseHlsJs(options)) {
++        const needsHeaders = options.headers && Object.keys(options.headers).length > 0;
++        const native = this._isHls && this._playNativeHls &&
++            window.__wiiuOverrides.hls.useNative(options.url, this._checkNativeHlsSupport(), needsHeaders);
++        if (native) {
++            this._nativeHls = true;
++            await this._playNativeHls(video, options);
++        } else if (this._shouldUseHlsJs(options)) {
+             await this._playWithHlsJs(video, options);
+         } else {
+@@ -2140,4 +2147,6 @@
+      */
+     setAudioStreamIndex(listIndex) {
++        // Jellyfin selects the audio track in the native HLS stream.
++        if (this._nativeHls) return;
+         // ── HLS path: delegate to hls.js which owns the audio track selection ──
+         if (this._hlsPlayer) {
+@@ -2231,2 +2240,3 @@
+     supportsNativeAudioTracks() {
++        if (this._nativeHls) return false;
+         // Use existing video element, or create a throwaway one just to test feature support
+@@ -2702,2 +2712,8 @@
 +        if (this._nativeHls) {
-+            log.info('Native HLS: audio track list index', listIndex, 'is in the stream already');
++            // Startup errors go to the pending native load.
++            if (!this._nativeHlsStarting) this._retryNativeHls(video, reportError);
 +            return;
 +        }
 +
-         // ── Native path: toggle HTML5 AudioTrack objects (MP4 DirectPlay) ──
-         const video = this._videoElement;
-         if (!video) return;
-@@ -1605,6 +1680,24 @@ export class HtmlVideoPlayer {
-         const formatted = MediaHelper.formatMediaError(video.error);
-         log.error(`HtmlVideoPlayer: Error ${formatted.code} (${formatted.name}): ${formatted.message}`);
- 
-+        // LitefinU: a native HLS load that fails before it plays goes to hls.js in _playNativeHls,
-+        // and one that fails later goes to hls.js from where it got to.
-+        if (this._nativeHlsStarting) {
-+            return;
-+        }
-+        if (this._nativeHls && this._currentPlayOptions) {
-+            const options = {
-+                ...this._currentPlayOptions,
-+                playerStartPositionTicks: Math.floor((video.currentTime || 0) * 10000000)
-+            };
-+            window.__wiiuOverrides.hls.failed(options.url, video.error);
-+            this._fallBackToHlsJs(video, options).catch((err) => {
-+                this.onEvent({ type: 'error', data: { ...formatted, isNetworkError: formatted.code === 2 } });
-+                log.error('hls.js after native HLS failed:', err);
-+            });
-+            return;
-+        }
-+
-         // Try HLS.js recovery for decode errors
-         if (formatted.code === 3 && this._hlsPlayer) {
-             log.info('Attempting HLS.js media error recovery');
+         const hlsHandling = this._hlsElementErrorHandler;
+         if (formatted.code === 3 && this._hlsPlayer && hlsHandling && hlsHandling.hls === this._hlsPlayer) {
+--- a/src/player/core/MediaHelper.js
++++ b/src/player/core/MediaHelper.js
+@@ -231,4 +231,6 @@
++        // Static direct play can use stream.hls without a manifest extension.
++        if (playMethod === 'DirectPlay' && mediaSource.Container === 'hls') isHls = true;
+         const isProgressiveTranscode = (playMethod === 'Transcode' || playMethod === 'DirectStream') && !isHls;
+
+         return {
+             url,

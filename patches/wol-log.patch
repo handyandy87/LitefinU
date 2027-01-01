@@ -1,42 +1,54 @@
-diff --git a/src/api/ApiClient.js b/src/api/ApiClient.js
-index b5fd03f..a2e9a6d 100644
 --- a/src/api/ApiClient.js
 +++ b/src/api/ApiClient.js
-@@ -552,3 +552,3 @@ export class ApiClient {
+@@ -1011,5 +1011,5 @@
                  if (wolTimeoutEnabled && wolMac && !options._isWolTimeoutRetry) {
--                    log.info(`Request failed/timed out. Wake-on-LAN on timeout active. Broadcasting packet to ${wolMac}...`);
-+                    log.info(`Request failed/timed out. Wake-on-LAN on timeout active. Broadcasting packet to [MAC]...`);
- 
-@@ -3080,3 +3080,3 @@ export async function sendWakeOnLan(macAddress) {
- 
--    log.info(`Initiating Wake-on-LAN command for MAC: ${macAddress}`);
-+    log.info(`Initiating Wake-on-LAN command for MAC: [MAC]`);
- 
-@@ -3237,3 +3237,3 @@ export async function discoverServers(onProgress = null, onServerFound = null, o
+                     log.info(
+-                        `Request failed/timed out. Wake-on-LAN on timeout active. Broadcasting packet to ${wolMac}...`
++                        `Request failed/timed out. Wake-on-LAN on timeout active. Broadcasting packet to [MAC]...`
+                     );
+
+@@ -1144,5 +1144,5 @@
+
+         this._lastSpeculativeWolAt = now;
+-        log.info(`Dispatching speculative WOL (${reason}) to ${wolMac}...`);
++        log.info(`Dispatching speculative WOL (${reason}) to [MAC]...`);
+         sendWakeOnLan(wolMac, { urgent: true }).catch((wolErr) =>
+             log.warn(`Speculative WOL (${reason}) failed:`, wolErr)
+@@ -4187,4 +4187,4 @@
+     const abortSignal = _activeWolAbortController.signal;
+
+-    log.info(`Initiating Wake-on-LAN command for MAC: ${macAddress} (urgent: ${isUrgent})`);
++    log.info(`Initiating Wake-on-LAN command for MAC: [MAC] (urgent: ${isUrgent})`);
+
+@@ -4414,5 +4414,5 @@
+
      if (wolOnScanEnabled && wolMac) {
 -        log.info(`Server discovery initiated. Sending Wake-on-LAN packet to ${wolMac}...`);
 +        log.info(`Server discovery initiated. Sending Wake-on-LAN packet to [MAC]...`);
          sendWakeOnLan(wolMac).catch((e) => log.warn('Failed to send WOL on server discovery scan:', e));
-diff --git a/src/api/AuthManager.js b/src/api/AuthManager.js
-index f997192..e72d4ad 100644
+     }
 --- a/src/api/AuthManager.js
 +++ b/src/api/AuthManager.js
-@@ -289,3 +289,3 @@ class AuthManager {
-         if (enableWol && wolMac) {
--            log.info(`Wake-on-LAN on startup is active. Sending Magic Packet to ${wolMac}...`);
-+            log.info(`Wake-on-LAN on startup is active. Sending Magic Packet to [MAC]...`);
-             // Fire packet asynchronously and don't block the startup pipeline.
-@@ -445,3 +445,3 @@ class AuthManager {
-         if (enableWol && wolMac) {
--            log.info(`Wake-on-LAN is enabled. Triggering Magic Packet for server connect to ${wolMac}...`);
-+            log.info(`Wake-on-LAN is enabled. Triggering Magic Packet for server connect to [MAC]...`);
-             sendWakeOnLan(wolMac).catch((err) => {
-diff --git a/src/core/RemoteButtonManager.js b/src/core/RemoteButtonManager.js
-index 2d7c7f6..dfa800e 100644
+@@ -492,5 +492,5 @@
+                         wolDispatched = true;
+                         log.info(
+-                            `Initial server probe unreachable. Broadcasting Wake-on-LAN magic packet to ${wolMac}...`
++                            `Initial server probe unreachable. Broadcasting Wake-on-LAN magic packet to [MAC]...`
+                         );
+                         sendWakeOnLan(wolMac, { urgent: true }).catch((err) => {
+@@ -834,5 +834,5 @@
+                     wolDispatched = true;
+                     log.info(
+-                        `Initial connection probe failed; server may be asleep. Broadcasting Wake-on-LAN to ${wolMac}...`
++                        `Initial connection probe failed; server may be asleep. Broadcasting Wake-on-LAN to [MAC]...`
+                     );
+                     sendWakeOnLan(wolMac, { urgent: true }).catch((wolErr) => {
 --- a/src/core/RemoteButtonManager.js
 +++ b/src/core/RemoteButtonManager.js
-@@ -252,3 +252,3 @@ class RemoteButtonManager {
+@@ -275,5 +275,5 @@
+             const success = await sendWakeOnLan(macAddress);
              if (success) {
 -                log.info(`Manual WOL packet dispatched successfully to ${macAddress}`);
 +                log.info(`Manual WOL packet dispatched successfully to [MAC]`);
                  toast.show(i18n.t('WolPacketSentSuccess') || 'Wake-on-LAN packet sent successfully! ✓', 3000);
+             } else {
